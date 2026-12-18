@@ -11,6 +11,7 @@ import time
 
 import httpx
 
+from . import users
 from .text import fold
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ class Watches:
         self.db = engine.db
         self.db.execute("CREATE TABLE IF NOT EXISTS watches (id INTEGER PRIMARY KEY AUTOINCREMENT, query TEXT, "
                         "created REAL, seen_ts REAL, notified_ts REAL, notify INTEGER DEFAULT 0)")
+        users.ensure_owner(self.db, "watches")
 
     def _recent(self) -> list[dict]:
         since = time.time() - WINDOW_DAYS * 86400
@@ -49,7 +51,7 @@ class Watches:
     def list(self) -> list[dict]:
         recent = self._recent()
         out = []
-        for w in self.db.query("SELECT * FROM watches ORDER BY created DESC"):
+        for w in self.db.query("SELECT * FROM watches WHERE owner=? ORDER BY created DESC", (users.uid(),)):
             hits = self._match(w, recent)
             out.append({**w, "notify": bool(w["notify"]), "total": len(hits),
                         "new": sum(1 for a in hits if a["fetched"] > (w["seen_ts"] or 0)),
@@ -57,7 +59,7 @@ class Watches:
         return out
 
     def get(self, watch_id: int, mark_seen: bool = True) -> dict | None:
-        rows = self.db.query("SELECT * FROM watches WHERE id=?", (watch_id,))
+        rows = self.db.query("SELECT * FROM watches WHERE id=? AND owner=?", (watch_id, users.uid()))
         if not rows:
             return None
         w = rows[0]
@@ -72,22 +74,24 @@ class Watches:
         query = " ".join(str(query or "").split())[:200]
         if not terms(query):
             raise ValueError("empty alert")
-        if self.db.query("SELECT COUNT(*) AS n FROM watches")[0]["n"] >= MAX_WATCHES:
+        if self.db.query("SELECT COUNT(*) AS n FROM watches WHERE owner=?", (users.uid(),))[0]["n"] >= MAX_WATCHES:
             raise ValueError("too many alerts")
         now = time.time()
         # existing articles are not "new": only what arrives after the alert is created
-        wid = self.db.execute("INSERT INTO watches (query, created, seen_ts, notified_ts, notify) VALUES (?,?,?,?,?)",
-                              (query, now, now, now, int(bool(notify)))).lastrowid
+        wid = self.db.execute("INSERT INTO watches (query, created, seen_ts, notified_ts, notify, owner) "
+                              "VALUES (?,?,?,?,?,?)", (query, now, now, now, int(bool(notify)), users.uid())).lastrowid
         return {"id": wid, "query": query}
 
     def update(self, watch_id: int, body: dict) -> None:
         if "notify" in body:
-            self.db.execute("UPDATE watches SET notify=? WHERE id=?", (int(bool(body["notify"])), watch_id))
+            self.db.execute("UPDATE watches SET notify=? WHERE id=? AND owner=?",
+                            (int(bool(body["notify"])), watch_id, users.uid()))
         if body.get("query") and terms(body["query"]):
-            self.db.execute("UPDATE watches SET query=? WHERE id=?", (" ".join(str(body["query"]).split())[:200], watch_id))
+            self.db.execute("UPDATE watches SET query=? WHERE id=? AND owner=?",
+                            (" ".join(str(body["query"]).split())[:200], watch_id, users.uid()))
 
     def delete(self, watch_id: int) -> None:
-        self.db.execute("DELETE FROM watches WHERE id=?", (watch_id,))
+        self.db.execute("DELETE FROM watches WHERE id=? AND owner=?", (watch_id, users.uid()))
 
     def unread(self) -> int:
         return sum(w["new"] for w in self.list())

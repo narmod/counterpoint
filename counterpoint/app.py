@@ -27,6 +27,7 @@ from .translate import ENGINES as TRANSLATE_ENGINES, Translator
 from .ai import ENGINES as AI_ENGINES, DEFAULT_MODELS as AI_MODELS, DEFAULT_URLS as AI_URLS, AIError, Analyst
 from .watch import Watches, push as push_notifications
 from .story import Stories
+from . import users
 from .geo import distance_km
 from .text import fold
 
@@ -87,6 +88,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Counterpoint", version=__version__, lifespan=lifespan)
+app.add_middleware(users.UserMiddleware, db=engine.db)   # one profile per Home Assistant user
 
 
 @app.middleware("http")
@@ -997,10 +999,33 @@ def admin_import(body: dict = Body(...)):
     return {"ok": True}
 
 
+# -- profiles (Home Assistant users) ----------------------------------------------------------
+@app.get("/api/me")
+def me():
+    return users.me(engine.db)
+
+
+@app.get("/api/admin/users", dependencies=[Depends(admin_auth)])
+def admin_users():
+    return users.list_users(engine.db)
+
+
+@app.post("/api/admin/users/copy", dependencies=[Depends(admin_auth)])
+def admin_users_copy(body: dict = Body(...)):
+    src, dst = str(body.get("from", "")), str(body.get("to", ""))
+    known = {u["id"] for u in users.list_users(engine.db)}
+    if src not in known or dst not in known or src == dst:
+        raise HTTPException(400, "unknown or identical profiles")
+    n = users.copy_profile(engine.db, src, dst)
+    engine.invalidate()
+    return n
+
+
 # -- favorites --------------------------------------------------------------------------
 @app.get("/api/favorites")
 def favorites():
-    ids = [r["article_id"] for r in engine.db.query("SELECT article_id FROM favorites ORDER BY added DESC")]
+    ids = [r["article_id"] for r in engine.db.query("SELECT article_id FROM favorites WHERE owner=? ORDER BY added DESC",
+                                                    (users.uid(),))]
     if not ids:
         return []
     rows = engine.db.query(f"SELECT * FROM articles WHERE id IN ({','.join('?' * len(ids))})", ids)
@@ -1009,13 +1034,14 @@ def favorites():
 
 @app.post("/api/favorites/{article_id}")
 def add_favorite(article_id: int):
-    engine.db.execute("INSERT OR IGNORE INTO favorites(article_id, added) VALUES(?, ?)", (article_id, time.time()))
+    engine.db.execute("INSERT OR IGNORE INTO favorites(owner, article_id, added) VALUES(?, ?, ?)",
+                      (users.uid(), article_id, time.time()))
     return {"ok": True}
 
 
 @app.delete("/api/favorites/{article_id}")
 def del_favorite(article_id: int):
-    engine.db.execute("DELETE FROM favorites WHERE article_id=?", (article_id,))
+    engine.db.execute("DELETE FROM favorites WHERE article_id=? AND owner=?", (article_id, users.uid()))
     return {"ok": True}
 
 

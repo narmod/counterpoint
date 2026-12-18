@@ -42,7 +42,7 @@ export async function viewAdmin(el, tab = "sources") {
   if (!auth.ok) return askPassword(el, tab, auth.required);
   el.innerHTML = `<div class="admin">
     <h2 class="section-title">${esc(t("admin.title"))}<small>${esc(t("admin.subtitle"))}</small></h2>
-    <nav class="admin-tabs">${["sources", "settings", "scale", "translator", "ai", "notify", "backup"].map((k) =>
+    <nav class="admin-tabs">${["sources", "settings", "scale", "translator", "ai", "notify", "users", "backup"].map((k) =>
       `<a href="#/admin/${k}" class="${k === tab ? "active" : ""}">${esc(t("admin.tab." + k))}</a>`).join("")}</nav>
     <div id="admin-body">${'<div class="skeleton"></div>'}</div></div>`;
   const body = $("#admin-body");
@@ -50,6 +50,7 @@ export async function viewAdmin(el, tab = "sources") {
     if (tab === "settings") await tabSettings(body);
     else if (tab === "scale") await tabScale(body);
     else if (tab === "backup") tabBackup(body);
+    else if (tab === "users") await tabUsers(body);
     else if (tab === "translator") await tabTranslator(body);
     else if (tab === "ai") await tabAI(body);
     else if (tab === "notify") await tabNotify(body);
@@ -320,6 +321,31 @@ async function tabScale(body) {
   $("#defaults").addEventListener("click", async () => {
     await aapi("settings", { method: "PUT", body: { scoring: {} } });
     await loadSources(); toast(t("settings.saved")); tabScale(body);
+  });
+}
+
+// ---------------------------------------------------------------- profiles (Home Assistant users)
+async function tabUsers(body) {
+  const list = await aapi("users");
+  const name = (u) => u.id ? (u.display || u.id) : t("admin.users.home");
+  const opts = list.map((u) => `<option value="${esc(u.id)}">${esc(name(u))}</option>`).join("");
+  body.innerHTML = `<div class="form"><p class="meta">${esc(t("admin.users.help"))}</p>
+    <table class="admin-table"><thead><tr><th>${esc(t("admin.users.who"))}</th><th>${esc(t("admin.users.favorites"))}</th>
+      <th>${esc(t("admin.users.reads"))}</th><th>${esc(t("admin.users.watches"))}</th><th>${esc(t("admin.users.stories"))}</th>
+      <th>${esc(t("admin.users.last"))}</th></tr></thead>
+    <tbody>${list.map((u) => `<tr><td>${esc(name(u))}</td><td>${u.favorites}</td><td>${u.reads}</td><td>${u.watches}</td>
+      <td>${u.stories}</td><td>${u.last ? esc(ago(u.last)) : "—"}</td></tr>`).join("")}</tbody></table>
+    <form id="copy-profile"><h4>${esc(t("admin.users.copy"))}</h4><p class="meta">${esc(t("admin.users.copy.help"))}</p>
+      <div class="row"><select name="from">${opts}</select> → <select name="to">${opts}</select>
+      <button class="btn" type="submit">${esc(t("admin.users.copy.go"))}</button></div></form></div>`;
+  $("#copy-profile").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.from.value === f.to.value) return;
+    try {
+      const n = await aapi("users/copy", { method: "POST", body: { from: f.from.value, to: f.to.value } });
+      toast(t("admin.users.copy.done", n)); tabUsers(body);
+    } catch (err) { toast(err.message); }
   });
 }
 

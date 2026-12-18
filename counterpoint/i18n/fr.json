@@ -748,5 +748,19 @@
   "admin.pw.off": "Aucun mot de passe : la page Admin est ouverte à tout le réseau.",
   "admin.pw.env": "Le mot de passe est fixé par la variable COUNTERPOINT_ADMIN_PASSWORD du conteneur.",
   "admin.pw.saved": "Mot de passe enregistré",
-  "admin.pw.removed": "Mot de passe retiré"
+  "admin.pw.removed": "Mot de passe retiré",
+  "ear.reader": "Lecteur : {name}",
+  "admin.tab.users": "Profils",
+  "admin.users.help": "Ouvert depuis Home Assistant, Counterpoint garde un profil par utilisateur HA : favoris, régime d'info, étoiles, alertes et sujets suivis. Ouvert directement sur le réseau local, c'est le profil « Réseau local ». Les sources, réglages et enquêtes restent communs.",
+  "admin.users.home": "Réseau local (sans Home Assistant)",
+  "admin.users.who": "Profil",
+  "admin.users.favorites": "Favoris",
+  "admin.users.reads": "Lectures",
+  "admin.users.watches": "Alertes",
+  "admin.users.stories": "Sujets suivis",
+  "admin.users.last": "Dernière visite",
+  "admin.users.copy": "Copier un profil",
+  "admin.users.copy.help": "Ajoute à un profil les favoris, lectures, étoiles et alertes d'un autre (sans rien effacer). Pratique pour retrouver dans Home Assistant ce que vous aviez sur le réseau local. Un utilisateur apparaît ici après sa première visite par Home Assistant.",
+  "admin.users.copy.go": "Copier",
+  "admin.users.copy.done": "Copié : {favorites} favoris, {reads} lectures, {watches} alertes, {stars} étoiles"
 }

@@ -13,6 +13,7 @@ import logging
 import time
 from collections import Counter, defaultdict
 
+from . import users
 from .text import fold, proper_nouns, stem, tokens
 
 log = logging.getLogger(__name__)
@@ -34,13 +35,14 @@ class Stories:
                         "created REAL, core TEXT, seen_ts REAL, notify INTEGER DEFAULT 0, notified_ts REAL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS story_articles (story_id INTEGER, article_id INTEGER, added REAL, "
                         "how TEXT, PRIMARY KEY (story_id, article_id))")
+        users.ensure_owner(self.db, "stories")
 
     # -- follow / unfollow ----------------------------------------------------------------------
     def follow(self, topic_id: int) -> dict:
         t = self.engine.topic(topic_id)
         if not t:
             raise LookupError("unknown topic")
-        if self.db.query("SELECT COUNT(*) AS n FROM stories")[0]["n"] >= MAX_STORIES:
+        if self.db.query("SELECT COUNT(*) AS n FROM stories WHERE owner=?", (users.uid(),))[0]["n"] >= MAX_STORIES:
             raise ValueError("too many followed stories")
         arts = t["mainstream"] + t["independent"]
         known = self._story_of(a["id"] for a in arts)
@@ -48,8 +50,8 @@ class Stories:
             return {"id": known, "existing": True}
         core = list(t.get("terms") or [])[:8]
         now = time.time()
-        sid = self.db.execute("INSERT INTO stories (title, created, core, seen_ts, notified_ts) VALUES (?,?,?,?,?)",
-                              (t["title"], now, json.dumps(core), now, now)).lastrowid
+        sid = self.db.execute("INSERT INTO stories (title, created, core, seen_ts, notified_ts, owner) VALUES (?,?,?,?,?,?)",
+                              (t["title"], now, json.dumps(core), now, now, users.uid())).lastrowid
         self._add(sid, [a["id"] for a in arts], "topic", now)
         return {"id": sid, "existing": False}
 
@@ -57,8 +59,9 @@ class Stories:
         ids = list(ids)
         if not ids:
             return None
-        rows = self.db.query(f"SELECT story_id FROM story_articles WHERE article_id IN ({','.join('?' * len(ids))}) "
-                             "LIMIT 1", ids)
+        rows = self.db.query("SELECT sa.story_id FROM story_articles sa JOIN stories s ON s.id = sa.story_id "
+                             f"WHERE s.owner=? AND sa.article_id IN ({','.join('?' * len(ids))}) LIMIT 1",
+                             [users.uid(), *ids])
         return rows[0]["story_id"] if rows else None
 
     def _add(self, sid: int, ids: list[int], how: str, now: float) -> int:
@@ -67,13 +70,20 @@ class Stories:
                             [(sid, i, now, how) for i in ids])
         return self.db.query("SELECT COUNT(*) AS n FROM story_articles WHERE story_id=?", (sid,))[0]["n"] - before
 
+    def _mine(self, sid: int) -> bool:
+        return bool(self.db.query("SELECT id FROM stories WHERE id=? AND owner=?", (sid, users.uid())))
+
     def update(self, body: dict, sid: int) -> None:
+        if not self._mine(sid):
+            return
         if "notify" in body:
             self.db.execute("UPDATE stories SET notify=? WHERE id=?", (int(bool(body["notify"])), sid))
         if body.get("title"):
             self.db.execute("UPDATE stories SET title=? WHERE id=?", (str(body["title"]).strip()[:200], sid))
 
     def unfollow(self, sid: int) -> None:
+        if not self._mine(sid):
+            return
         self.db.execute("DELETE FROM story_articles WHERE story_id=?", (sid,))
         self.db.execute("DELETE FROM stories WHERE id=?", (sid,))
 
@@ -120,7 +130,7 @@ class Stories:
 
     def list(self) -> list[dict]:
         out = []
-        for s in self.db.query("SELECT * FROM stories ORDER BY created DESC"):
+        for s in self.db.query("SELECT * FROM stories WHERE owner=? ORDER BY created DESC", (users.uid(),)):
             arts = self._articles(s["id"])
             out.append({"id": s["id"], "title": s["title"], "notify": bool(s["notify"]), "total": len(arts),
                         "new": sum(1 for a in arts if a["added"] > (s["seen_ts"] or 0)),
@@ -132,7 +142,7 @@ class Stories:
         return sum(s["new"] for s in self.list())
 
     def get(self, sid: int, mark_seen: bool = True) -> dict | None:
-        rows = self.db.query("SELECT * FROM stories WHERE id=?", (sid,))
+        rows = self.db.query("SELECT * FROM stories WHERE id=? AND owner=?", (sid, users.uid()))
         if not rows:
             return None
         s = rows[0]

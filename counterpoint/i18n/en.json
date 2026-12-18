@@ -748,5 +748,19 @@
   "admin.pw.off": "No password: the Admin page is open to the whole network.",
   "admin.pw.env": "The password is set by the container's COUNTERPOINT_ADMIN_PASSWORD variable.",
   "admin.pw.saved": "Password saved",
-  "admin.pw.removed": "Password removed"
+  "admin.pw.removed": "Password removed",
+  "ear.reader": "Reader: {name}",
+  "admin.tab.users": "Profiles",
+  "admin.users.help": "Opened from Home Assistant, Counterpoint keeps one profile per HA user: favourites, reading diet, stars, alerts and followed stories. Opened directly on the home network, it is the “Home network” profile. Sources, settings and investigations stay shared.",
+  "admin.users.home": "Home network (without Home Assistant)",
+  "admin.users.who": "Profile",
+  "admin.users.favorites": "Favourites",
+  "admin.users.reads": "Reads",
+  "admin.users.watches": "Alerts",
+  "admin.users.stories": "Followed stories",
+  "admin.users.last": "Last visit",
+  "admin.users.copy": "Copy a profile",
+  "admin.users.copy.help": "Adds one profile's favourites, reads, stars and alerts to another (nothing is deleted). Handy to find in Home Assistant what you had on the home network. A user appears here after their first visit through Home Assistant.",
+  "admin.users.copy.go": "Copy",
+  "admin.users.copy.done": "Copied: {favorites} favourites, {reads} reads, {watches} alerts, {stars} stars"
 }

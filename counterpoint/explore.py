@@ -8,6 +8,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
+from . import users
 from .summarize import camp_words
 from .text import ALL_STOPWORDS, clean_html, fold, split_sentences
 
@@ -96,6 +97,7 @@ class Explore:
         self.db.execute("CREATE TABLE IF NOT EXISTS reads (id INTEGER PRIMARY KEY, article_id INTEGER, source_id TEXT, "
                         "themes TEXT, ts REAL, how TEXT)")
         self.db.execute("CREATE INDEX IF NOT EXISTS ix_reads_ts ON reads(ts)")
+        users.ensure_owner(self.db, "reads")
 
     def _arts(self, since: float, fields="id, source_id, title, summary, published, topic_id, themes"):
         return self.db.query(f"SELECT {fields} FROM articles WHERE published >= ?", (since,))
@@ -218,18 +220,20 @@ class Explore:
         rows = self.db.query("SELECT source_id, themes FROM articles WHERE id=?", (article_id,))
         if not rows:
             return False
-        recent = self.db.query("SELECT id FROM reads WHERE article_id=? AND ts > ?", (article_id, time.time() - 3600))
+        me = users.uid()
+        recent = self.db.query("SELECT id FROM reads WHERE article_id=? AND ts > ? AND owner=?",
+                               (article_id, time.time() - 3600, me))
         if not recent:
-            self.db.execute("INSERT INTO reads(article_id, source_id, themes, ts, how) VALUES(?,?,?,?,?)",
-                            (article_id, rows[0]["source_id"], rows[0]["themes"], time.time(), how[:10]))
+            self.db.execute("INSERT INTO reads(article_id, source_id, themes, ts, how, owner) VALUES(?,?,?,?,?,?)",
+                            (article_id, rows[0]["source_id"], rows[0]["themes"], time.time(), how[:10], me))
         return True
 
     def clear_reads(self) -> None:
-        self.db.execute("DELETE FROM reads")
+        self.db.execute("DELETE FROM reads WHERE owner=?", (users.uid(),))
 
     def diet(self, days: int = 30) -> dict:
         smap = self.engine.source_map()
-        reads = self.db.query("SELECT * FROM reads WHERE ts >= ?", (time.time() - days * 86400,))
+        reads = self.db.query("SELECT * FROM reads WHERE ts >= ? AND owner=?", (time.time() - days * 86400, users.uid()))
         camps, outlets, themes, scores = Counter(), Counter(), Counter(), []
         for r in reads:
             s = smap.get(r["source_id"], {})

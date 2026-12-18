@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.16.1** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.17.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -101,6 +101,21 @@ needs the app to be served over **HTTPS**: browsers only allow it on secure addr
 `http://` on your home network the home-screen icon works, but the phone needs the network.
 Ways to get HTTPS: a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Traefik), or
 `tailscale serve` (also gives access away from home).
+
+### In Home Assistant (remote access, one profile per person)
+
+The **Counterpoint** app in [narmod/hassio-addons](https://github.com/narmod/hassio-addons/tree/main/counterpoint) is a
+small gateway: Counterpoint keeps running on the NAS, and Home Assistant shows it in the sidebar for **all its users**.
+
+- It is reachable **remotely** over **HTTPS** the same way as Home Assistant (Nabu Casa or other), including in the
+  Home Assistant phone app. No other password: Home Assistant's sign-in is used.
+- Home Assistant tells Counterpoint who is signed in: each person has **their own profile** (favourites, reading diet,
+  trust stars, alerts, followed stories). Sources, settings and investigations stay shared.
+- Opened directly on the home network (`http://…:8780`), Counterpoint uses the “Home network” profile, which keeps
+  everything recorded before. *Admin › Profiles* can copy it to a Home Assistant user.
+- These headers are not a password: on the home network someone could pose as another profile. Administration keeps
+  its own password (*Admin › Backup*).
+- Inside Home Assistant there is no offline reading and no separate icon: use the Home Assistant app.
 
 ### Without Docker
 

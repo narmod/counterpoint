@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.16.1** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.17.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -100,6 +100,22 @@ demande une adresse **HTTPS** : les navigateurs ne l'autorisent que sur une adre
 à la maison, l'icône sur l'écran d'accueil marche, mais il faut le réseau. Pour avoir le HTTPS : un proxy
 inverse avec certificat (Caddy, Nginx Proxy Manager, Traefik), ou `tailscale serve` (qui donne aussi l'accès
 hors de chez soi).
+
+### Dans Home Assistant (accès à distance, un profil par personne)
+
+L'app **Counterpoint** du dépôt [narmod/hassio-addons](https://github.com/narmod/hassio-addons/tree/main/counterpoint)
+est une petite passerelle : Counterpoint continue de tourner sur le NAS, et Home Assistant l'affiche dans sa barre
+latérale pour **tous ses utilisateurs**.
+
+- On y accède **à distance** et en **HTTPS** par le même chemin que Home Assistant (Nabu Casa ou autre), y compris
+  dans l'appli Home Assistant du téléphone. Pas d'autre mot de passe : c'est la connexion Home Assistant.
+- Home Assistant dit à Counterpoint qui est connecté : chacun a **son profil** (favoris, régime d'info, étoiles de
+  confiance, alertes, sujets suivis). Les sources, les réglages et les enquêtes restent communs.
+- Ouvert directement sur le réseau local (`http://…:8780`), Counterpoint utilise le profil « Réseau local », qui garde
+  tout ce qui existait avant. *Admin › Profils* permet de le copier vers un compte Home Assistant.
+- Ces en-têtes ne sont pas un mot de passe : sur le réseau local, quelqu'un pourrait se faire passer pour un autre
+  profil. L'administration garde son propre mot de passe (*Admin › Sauvegarde*).
+- Dans Home Assistant, pas de lecture hors ligne ni d'icône séparée : on passe par l'appli Home Assistant.
 
 ### Sans Docker
 

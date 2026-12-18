@@ -539,7 +539,9 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst
 window.addEventListener("appinstalled", () => { installPrompt = null; document.body.classList.remove("can-install"); toast(t("pwa.installed")); });
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 if (standalone()) document.body.classList.add("standalone");
-if ("serviceWorker" in navigator && window.isSecureContext) {
+// Behind Home Assistant (ingress), HA owns the page: no service worker there.
+const IN_HA = location.pathname.includes("/hassio_ingress/");
+if ("serviceWorker" in navigator && window.isSecureContext && !IN_HA) {
   navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data?.type === "prefetched") toast(t("pwa.prepared", { n: e.data.n, total: e.data.total }));
@@ -561,7 +563,7 @@ async function prepareOffline() {
 }
 function appSection() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const sw = "serviceWorker" in navigator && window.isSecureContext;
+  const sw = "serviceWorker" in navigator && window.isSecureContext && !IN_HA;
   let how;
   if (standalone()) how = t("pwa.isInstalled");
   else if (ios) how = t("pwa.ios");
@@ -623,7 +625,9 @@ async function renderStatus() {
   const outlets = (state.sources || []).filter((x) => x.enabled).length;
   $("#issue").textContent = t("ear.issue", { n: day, s: outlets });
   $("#ear-stats").textContent = t("ear.stats", { a: (st.articles ?? 0).toLocaleString(state.lang), t: st.topics ?? 0 });
-  $("#ear-home").textContent = state.settings.home?.name || "";
+  if (state.me === undefined) state.me = await api("me").catch(() => null);
+  const who = state.me?.display ? t("ear.reader", { name: state.me.display }) : "";
+  $("#ear-home").textContent = [who, state.settings.home?.name].filter(Boolean).join(" · ");
   const when = st.last_refresh ? t("status.updated", { time: ago(st.last_refresh) }) : "";
   $("#status").innerHTML = `${when ? esc(when) + " · " : ""}<button id="refresh">${esc(st.refreshing ? t("status.refreshing") : t("status.refresh"))}</button>`;
   $("#refresh").onclick = async () => {

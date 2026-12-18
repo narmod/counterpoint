@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from . import cluster as clustering
+from . import users
 from .classify import themes_for
 from .db import DB
 from .fetcher import fetch_many
@@ -107,10 +108,15 @@ class Engine:
         # computing owners and scores for ~100 outlets is not free: keep the result until something changes
         cached = getattr(self, "_sources_cache", None)
         if cached and time.time() - cached[0] < 60:
-            return [dict(s) for s in cached[1]]
-        out = self._build_sources()
-        self._sources_cache = (time.time(), out)
-        return [dict(s) for s in out]
+            out = cached[1]
+        else:
+            out = self._build_sources()
+            self._sources_cache = (time.time(), out)
+        user = users.uid()
+        if not user:
+            return [dict(s) for s in out]
+        stars = (self.db.get("user_trust") or {}).get(user) or {}
+        return [{**s, "trust": stars.get(s["id"])} for s in out]
 
     def invalidate(self) -> None:
         self._sources_cache = None
@@ -158,7 +164,17 @@ class Engine:
         self.db.put("source_prefs", prefs)
 
     def set_trust(self, source_id: str, trust: int | None) -> None:
-        """The reader's own trust in an outlet, 1 to 5 stars (None: no opinion)."""
+        """The reader's own trust in an outlet, 1 to 5 stars (None: no opinion). One set per profile."""
+        user = users.uid()
+        if user:
+            all_ = self.db.get("user_trust") or {}
+            mine = all_.setdefault(user, {})
+            if trust:
+                mine[source_id] = int(trust)
+            else:
+                mine.pop(source_id, None)
+            self.db.put("user_trust", all_)
+            return
         prefs = self.db.get("source_prefs") or {}
         p = prefs.setdefault(source_id, {})
         if trust:
@@ -524,7 +540,7 @@ class Engine:
         home = s.get("home") or {}
         smap = self.source_map()
         excluded = [w.lower() for w in s.get("excluded_words") or [] if w]
-        favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites")}
+        favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites WHERE owner=?", (users.uid(),))}
         try:
             copies, changed_ids = self.insight.marks()
         except Exception:  # noqa: BLE001 - the marks are a bonus, never block a list
