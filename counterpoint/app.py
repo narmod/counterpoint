@@ -23,7 +23,7 @@ from .fetcher import discover
 from . import reader, sports
 from .investigate import Investigations
 from .translate import ENGINES as TRANSLATE_ENGINES, Translator
-from .ai import ENGINES as AI_ENGINES, DEFAULT_MODELS as AI_MODELS, AIError, Analyst
+from .ai import ENGINES as AI_ENGINES, DEFAULT_MODELS as AI_MODELS, DEFAULT_URLS as AI_URLS, AIError, Analyst
 from .watch import Watches
 from .geo import distance_km
 from .text import fold
@@ -608,7 +608,7 @@ async def brief(refresh: bool = False, lang: str | None = None):
 @app.get("/api/admin/ai", dependencies=[Depends(admin_auth)])
 def admin_ai():
     cfg = analyst.config
-    return {**cfg, "key": "", "has_key": bool(cfg.get("key")), "engines": AI_ENGINES, "models": AI_MODELS,
+    return {**cfg, "key": "", "has_key": bool(cfg.get("key")), "engines": AI_ENGINES, "models": AI_MODELS, "urls": AI_URLS,
             "enabled": analyst.enabled, "last_error": analyst.last_error}
 
 
@@ -617,7 +617,8 @@ def admin_put_ai(body: dict = Body(...)):
     cfg = dict(engine.settings.get("ai") or {})
     if body.get("engine") in AI_ENGINES:
         if body["engine"] != cfg.get("engine"):
-            cfg["model"] = ""            # another engine: back to its default model unless one is given
+            cfg["model"] = ""            # another engine: back to its default model and address unless given
+            cfg["url"] = ""
         cfg["engine"] = body["engine"]
     for k in ("model", "url"):
         if k in body and body[k] is not None:
@@ -628,6 +629,14 @@ def admin_put_ai(body: dict = Body(...)):
         cfg["key"] = ""
     engine.update_settings({"ai": cfg})
     return admin_ai()
+
+
+@app.get("/api/admin/ai/models", dependencies=[Depends(admin_auth)])
+async def admin_ai_models():
+    try:
+        return {"models": await analyst.models()}
+    except Exception as exc:          # a convenience list: say why it failed, never crash
+        return {"models": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
 
 
 @app.post("/api/admin/ai/check", dependencies=[Depends(admin_auth)])

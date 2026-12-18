@@ -355,9 +355,10 @@ async function tabAI(body) {
   body.innerHTML = `<form class="form" id="aif">
     <div><h4>${esc(t("admin.ai.title"))}</h4><p class="meta">${esc(t("admin.ai.help"))}</p></div>
     ${field(t("admin.ai.engine"), `<select name="engine">${c.engines.map((e) => opt(e, c.engine, t("admin.ai.e." + e))).join("")}</select>`)}
-    <div data-for="mistral claude ollama">${field(t("admin.ai.model"), input("model", c.model), t("admin.ai.model.help"))}</div>
-    <div data-for="ollama">${field(t("admin.ai.url"), input("url", c.url, "url"))}</div>
-    <div data-for="mistral claude">${field(t("admin.tr.key"), input("key", "", "password", 'autocomplete="off"'),
+    <div data-for="mistral claude openai gemini compatible ollama">${field(t("admin.ai.model"), input("model", c.model, "text", 'list="aimodels"'), t("admin.ai.model.help"))}
+      <datalist id="aimodels"></datalist><button class="btn ghost" type="button" id="ailist">${esc(t("admin.ai.list"))}</button> <span id="ailistres" class="meta"></span></div>
+    <div data-for="ollama compatible">${field(t("admin.ai.url"), input("url", c.url, "url"), t("admin.ai.url.help"))}</div>
+    <div data-for="mistral claude openai gemini compatible">${field(t("admin.tr.key"), input("key", "", "password", 'autocomplete="off"'),
       c.has_key ? t("admin.tr.key.keep") : t("admin.ai.key.where"))}
       ${c.has_key ? `<label class="check"><input type="checkbox" name="clear_key"> ${esc(t("admin.tr.key.clear"))}</label>` : ""}</div>
     <p class="meta">${esc(t("admin.ai.privacy"))}</p>
@@ -368,7 +369,20 @@ async function tabAI(body) {
   const form = $("#aif");
   const sync = () => form.querySelectorAll("[data-for]").forEach((d) =>
     d.classList.toggle("hidden", !d.dataset.for.split(" ").includes(form.engine.value)));
-  form.engine.onchange = () => { form.model.value = c.models[form.engine.value] || ""; sync(); };
+  form.engine.onchange = () => {
+    form.model.value = c.models[form.engine.value] || "";
+    form.url.value = c.urls[form.engine.value] || "";
+    sync();
+  };
+  $("#ailist").onclick = async () => {
+    $("#ailistres").textContent = "…";
+    try {
+      await save();
+      const r = await aapi("ai/models");
+      $("#aimodels").innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join("");
+      $("#ailistres").textContent = r.error ? "⚠ " + r.error : t("admin.ai.listed", { n: r.models.length });
+    } catch (err) { $("#ailistres").textContent = "⚠ " + err.message; }
+  };
   sync();
   const save = async () => aapi("ai", { method: "PUT", body: {
     engine: form.engine.value, model: form.model.value, url: form.url.value, key: form.key.value,

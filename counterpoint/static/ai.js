@@ -11,10 +11,10 @@ const list = (items) => (items || []).length ? `<ul>${items.map((x) => `<li>${ci
 // "[Le Monde, Mediapart]" -> small source chips
 const cite = (s) => esc(s).replace(/\[([^\]]{2,120})\]/g, (_, n) => `<span class="ai-cite">${n}</span>`);
 
-const ENGINE_NAMES = { mistral: "Mistral AI", claude: "Claude", ollama: "Ollama" };
+const ENGINE_NAMES = { mistral: "Mistral AI", claude: "Claude", openai: "ChatGPT (OpenAI)", gemini: "Gemini", compatible: "", ollama: "Ollama" };
 function meta(m) {
   if (!m) return "";
-  return `<p class="meta ai-meta">${esc(t("ai.by", { engine: ENGINE_NAMES[m.engine] || m.engine, model: m.model }))} · ${ago(m.ts)}
+  return `<p class="meta ai-meta">${esc(t("ai.by", { engine: ENGINE_NAMES[m.engine] || m.model, model: m.model }))} · ${ago(m.ts)}
     · ${esc(t("ai.disclaimer"))}</p>`;
 }
 

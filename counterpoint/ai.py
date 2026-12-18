@@ -3,6 +3,10 @@
 Off by default: Counterpoint's own digest (summarize.py) needs no AI. The engine is a setting (admin page):
 - "mistral": Mistral AI API with your own key (French company, open-weight models).
 - "claude": Anthropic's Claude API with your own key (official SDK).
+- "openai": OpenAI's API (the models behind ChatGPT) with your own key.
+- "gemini": Google's Gemini API with your own key (its OpenAI-compatible endpoint).
+- "compatible": any other service speaking the OpenAI chat format (DeepSeek, Groq, OpenRouter, LM Studio…):
+  give its address, key and model.
 - "ollama": an Ollama server you run yourself (open source, nothing leaves home; needs a capable machine).
 - "none": no AI.
 
@@ -20,9 +24,14 @@ import time
 import httpx
 
 log = logging.getLogger(__name__)
-ENGINES = ("none", "mistral", "claude", "ollama")
-DEFAULT_MODELS = {"mistral": "mistral-medium-latest", "claude": "claude-opus-5-5", "ollama": "qwen3:8b"}
-DEFAULTS = {"engine": "none", "model": "", "key": "", "url": "http://ollama:11434"}
+ENGINES = ("none", "mistral", "claude", "openai", "gemini", "compatible", "ollama")
+DEFAULT_MODELS = {"mistral": "mistral-medium-latest", "claude": "claude-opus-5-5", "openai": "gpt-6.2-sol",
+                  "gemini": "gemini-3.8-flash", "compatible": "", "ollama": "qwen3:8b"}
+BASE_URLS = {"mistral": "https://api.mistral.ai/v1", "openai": "https://api.openai.com/v1",
+             "gemini": "https://generativelanguage.googleapis.com/v1beta/openai"}
+KEYED = ("mistral", "claude", "openai", "gemini")
+DEFAULTS = {"engine": "none", "model": "", "key": "", "url": ""}
+DEFAULT_URLS = {"ollama": "http://ollama:11434", "compatible": ""}
 LANG_NAMES = {"fr": "French", "en": "English", "de": "German", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
               "nl": "Dutch"}
 CACHE_TTL = 7 * 86400
@@ -133,13 +142,17 @@ class Analyst:
         cfg = {**DEFAULTS, **(self._settings().get("ai") or {})}
         if not cfg.get("model"):
             cfg["model"] = DEFAULT_MODELS.get(cfg["engine"], "")
+        if not cfg.get("url"):
+            cfg["url"] = DEFAULT_URLS.get(cfg["engine"], "")
         return cfg
 
     @property
     def enabled(self) -> bool:
         cfg = self.config
-        if cfg["engine"] in ("mistral", "claude"):
+        if cfg["engine"] in KEYED:
             return bool(cfg.get("key"))
+        if cfg["engine"] == "compatible":
+            return bool(cfg.get("url") and cfg.get("model"))
         return cfg["engine"] == "ollama"
 
     def public_status(self) -> dict:
@@ -257,14 +270,8 @@ class Analyst:
         engine = cfg["engine"]
         if engine == "claude":
             return await self._claude(cfg, system, user, schema)
-        if engine == "mistral":
-            return await self._http(
-                "https://api.mistral.ai/v1/chat/completions",
-                {"Authorization": f"Bearer {cfg['key']}"},
-                {"model": cfg["model"], "messages": [{"role": "system", "content": system},
-                                                     {"role": "user", "content": user}],
-                 "response_format": {"type": "json_object"}, "temperature": 0.2, "max_tokens": 4000},
-                lambda d: d["choices"][0]["message"]["content"])
+        if engine in ("mistral", "openai", "gemini", "compatible"):
+            return await self._openai_like(cfg, system, user, schema)
         if engine == "ollama":
             return await self._http(
                 cfg["url"].rstrip("/") + "/api/chat", {},
@@ -272,6 +279,53 @@ class Analyst:
                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
                 lambda d: d["message"]["content"], timeout=600)
         raise AIError("AI is off")
+
+    async def _openai_like(self, cfg: dict, system: str, user: str, schema: dict) -> str:
+        """Chat-completions format shared by Mistral, OpenAI, Gemini and the compatible services."""
+        base = (BASE_URLS.get(cfg["engine"]) or cfg.get("url") or "").rstrip("/")
+        if not base.startswith(("http://", "https://")):
+            raise AIError("no server address")
+        headers = {"Authorization": f"Bearer {cfg['key']}"} if cfg.get("key") else {}
+        body = {"model": cfg["model"], "messages": [{"role": "system", "content": system},
+                                                    {"role": "user", "content": user}]}
+        if cfg["engine"] == "mistral":
+            body["response_format"] = {"type": "json_object"}
+        else:
+            body["response_format"] = {"type": "json_schema",
+                                       "json_schema": {"name": "analysis", "schema": schema, "strict": True}}
+        pick = lambda d: d["choices"][0]["message"]["content"]  # noqa: E731
+        try:
+            return await self._http(base + "/chat/completions", headers, body, pick)
+        except AIError as exc:
+            if cfg["engine"] != "compatible" or "HTTP 4" not in str(exc):
+                raise
+            body.pop("response_format")        # some servers know no JSON mode: the prompt asks for JSON anyway
+            return await self._http(base + "/chat/completions", headers, body, pick)
+
+    async def models(self) -> list[str]:
+        """Model names the configured service offers (for the admin page)."""
+        cfg = self.config
+        if cfg["engine"] == "ollama":
+            async with httpx.AsyncClient(timeout=15) as client:
+                r = await client.get(cfg["url"].rstrip("/") + "/api/tags")
+            r.raise_for_status()
+            return sorted(m.get("name") for m in r.json().get("models") or [])
+        if cfg["engine"] == "claude":
+            import anthropic
+            client = anthropic.AsyncAnthropic(api_key=cfg["key"])
+            try:
+                return [m.id async for m in client.models.list()]
+            finally:
+                await client.close()
+        base = (BASE_URLS.get(cfg["engine"]) or cfg.get("url") or "").rstrip("/")
+        if not base.startswith(("http://", "https://")):
+            return []
+        headers = {"Authorization": f"Bearer {cfg['key']}"} if cfg.get("key") else {}
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.get(base + "/models", headers=headers)
+        r.raise_for_status()
+        ids = [m.get("id") for m in r.json().get("data") or [] if m.get("id")]
+        return sorted(i.removeprefix("models/") for i in ids)
 
     @staticmethod
     async def _http(url, headers, body, pick, timeout=180) -> str:

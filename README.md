@@ -116,7 +116,8 @@ AGPL-3.0. Ownership data © Le Monde diplomatique & Acrimed; commune data © Eta
 ## AI analysis (optional)
 
 Off by default: Counterpoint's own digest needs no AI. In **Admin › AI**, choose an engine and paste a key:
-Mistral AI, Anthropic's Claude, or a local Ollama server (nothing leaves home). The AI then writes, on demand,
+Mistral AI, Anthropic's Claude, OpenAI (ChatGPT), Google Gemini, any OpenAI-compatible service (DeepSeek, Groq,
+OpenRouter, LM Studio…) or a local Ollama server (nothing leaves home). The AI then writes, on demand,
 the analysis of a story (consensus, divergences between mainstream and independent outlets, angles, open
 questions), the synthesis of an investigation, and today's brief. Answers are cached in the database.
 

@@ -62,3 +62,29 @@ def test_watches_match_and_new():
     assert client.get("/api/watches").json()[0]["new"] == 0
     assert client.post("/api/watches", json={"query": " "}).status_code == 400
     client.delete(f"/api/watches/{w['id']}")
+
+
+def test_openai_like_engines(monkeypatch):
+    import asyncio
+    seen = []
+
+    async def fake_http(url, headers, body, pick, timeout=180):
+        seen.append((url, headers, body))
+        if url.startswith("http://lmstudio") and "response_format" in body:
+            raise ai.AIError("AI server error HTTP 400: no json mode")
+        return pick({"choices": [{"message": {"content": '{"ok": true}'}}]})
+    monkeypatch.setattr(ai.Analyst, "_http", staticmethod(fake_http))
+    an = ai.Analyst(appmod.engine.db, lambda: {"ai": cfg})
+    for cfg, url in (({"engine": "openai", "key": "k"}, "https://api.openai.com/v1/chat/completions"),
+                     ({"engine": "gemini", "key": "k"},
+                      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),
+                     ({"engine": "compatible", "url": "http://lmstudio:1234/v1", "model": "local"},
+                      "http://lmstudio:1234/v1/chat/completions")):
+        seen.clear()
+        assert an.enabled
+        assert asyncio.run(an.check())["ok"], cfg
+        assert seen[-1][0] == url
+        assert seen[0][2]["model"] == (cfg.get("model") or ai.DEFAULT_MODELS[cfg["engine"]])
+    assert "response_format" not in seen[-1][2] and len(seen) == 2   # compatible server retried without JSON mode
+    cfg = {"engine": "compatible", "url": ""}
+    assert not an.enabled

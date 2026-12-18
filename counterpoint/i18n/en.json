@@ -456,8 +456,8 @@
   "admin.ai.model": "Model",
   "admin.ai.model.help": "Keep the suggested value unless you have a reason.",
   "admin.ai.url": "Ollama server address",
-  "admin.ai.key.where": "Mistral: console.mistral.ai › API Keys. Claude: console.anthropic.com › API Keys.",
-  "admin.ai.privacy": "With Mistral or Claude, the titles and excerpts of the analysed articles are sent to that service. With Ollama, nothing leaves your home.",
+  "admin.ai.key.where": "Mistral: console.mistral.ai. Claude: console.anthropic.com. ChatGPT: platform.openai.com (a ChatGPT Plus subscription gives no API key). Gemini: aistudio.google.com.",
+  "admin.ai.privacy": "With an online service, the titles and excerpts of the analysed articles are sent to it. With Ollama or LM Studio at home, nothing leaves.",
   "admin.ai.ok": "OK: {model} answers ({s} s).",
   "admin.nt.title": "Alert notifications",
   "admin.nt.help": "After each refresh, new articles of the alerts marked 🔔 are sent here.",
@@ -480,5 +480,11 @@
   "watch.none": "No alerts yet.",
   "watch.new": "New",
   "watch.topic": "see the story",
-  "watch.empty": "No matching article yet."
+  "watch.empty": "No matching article yet.",
+  "admin.ai.e.openai": "ChatGPT / OpenAI (API key)",
+  "admin.ai.e.gemini": "Google Gemini (API key)",
+  "admin.ai.e.compatible": "Other OpenAI-compatible service (DeepSeek, Groq, OpenRouter, LM Studio…)",
+  "admin.ai.list": "List models",
+  "admin.ai.listed": "{n} models available: click the Model field to pick one.",
+  "admin.ai.url.help": "Ollama: http://<machine>:11434. Compatible service: its API address, e.g. https://api.deepseek.com/v1."
 }
