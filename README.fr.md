@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.15.3** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.16.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -39,7 +39,9 @@ les grands médias et les médias indépendants : on voit qui parle d'un sujet, 
 - **Sports** : résultats, calendrier et classements (foot, rugby, basket, F1, tennis…) et vos équipes.
 - **IA facultative** : analyse d'un sujet, synthèse d'enquête et brief du jour, avec le moteur de votre choix
   (Mistral, Claude, ChatGPT, Gemini, service compatible, ou Ollama en local). Désactivée par défaut.
-- **Application installable** sur téléphone et ordinateur, avec lecture hors ligne.
+- **Application installable** sur téléphone et ordinateur, avec lecture hors ligne. Sur téléphone, cinq onglets en bas
+  (Une, Résumé, Explorer, Enquête, Plus) et les filtres dans un bouton ; sur ordinateur, le bandeau du journal avec un
+  menu court, « Plus ▾ » et deux menus de filtres.
 - **Multilingue** : français et anglais ; ajouter une langue, c'est traduire un fichier JSON.
 
 Dans ses listes, Counterpoint n'affiche que les titres et de courts extraits, avec toujours le lien vers l'article original.

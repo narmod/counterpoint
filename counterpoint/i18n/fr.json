@@ -726,5 +726,16 @@
   "inv.refine.help": "Pour aller plus loin, relancez une enquête plus ciblée :",
   "inv.refine.words": "Ajouter un mot :",
   "inv.refine.periods": "Se limiter à la période la plus active :",
-  "inv.step.queue": "En attente : une autre enquête est en cours"
+  "inv.step.queue": "En attente : une autre enquête est en cours",
+  "nav.more": "Plus",
+  "tab.today": "Une",
+  "filters.title": "Filtres",
+  "filters.done": "OK",
+  "filters.zone": "Où",
+  "filters.theme": "Sujets",
+  "filters.button": "Filtres",
+  "ear.morning": "Édition du matin",
+  "ear.evening": "Édition du soir",
+  "ear.issue": "N° {n} · {s} médias",
+  "ear.stats": "{a} articles · {t} sujets"
 }

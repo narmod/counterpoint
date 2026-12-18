@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.15.3** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.16.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -40,7 +40,9 @@ media side by side, so you can see who covers a story, with which words, and who
 - **Sports**: scores, fixtures and standings for football, rugby, basketball, F1, tennis… and your teams.
 - **Optional AI**: analysis of a story, synthesis of an investigation and a daily brief, with the engine of
   your choice (Mistral, Claude, ChatGPT, Gemini, any compatible service, or a local Ollama). Off by default.
-- **Installable app**: on a phone or a computer, with offline reading.
+- **Installable app**: on a phone or a computer, with offline reading. On a phone, five tabs at the bottom (Front,
+  In brief, Explore, Investigate, More) and the filters in one button; on a computer, the newspaper masthead with a
+  short menu, *More ▾* and two filter menus.
 - **Multilingual**: English and French; adding a language means translating one JSON file.
 
 Counterpoint only shows headlines and short excerpts in its lists, and always links to the original article.

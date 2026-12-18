@@ -726,5 +726,16 @@
   "inv.refine.help": "To dig further, run a narrower investigation:",
   "inv.refine.words": "Add a word:",
   "inv.refine.periods": "Keep to the busiest period:",
-  "inv.step.queue": "Waiting: another investigation is running"
+  "inv.step.queue": "Waiting: another investigation is running",
+  "nav.more": "More",
+  "tab.today": "Front",
+  "filters.title": "Filters",
+  "filters.done": "Done",
+  "filters.zone": "Where",
+  "filters.theme": "Topics",
+  "filters.button": "Filters",
+  "ear.morning": "Morning edition",
+  "ear.evening": "Evening edition",
+  "ear.issue": "No. {n} · {s} outlets",
+  "ear.stats": "{a} articles · {t} stories"
 }

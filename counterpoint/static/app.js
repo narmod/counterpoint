@@ -70,7 +70,9 @@ async function loadLang(lang) {
   state.t = await api("i18n/" + lang);
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
-  $("#today-date").textContent = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const now = new Date();
+  $("#today-date").textContent = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  $("#edition").textContent = t(now.getHours() < 13 ? "ear.morning" : "ear.evening");
 }
 
 // ---------- filters ----------
@@ -80,12 +82,40 @@ function renderFilters() {
     .map((z) => `<button class="chip" data-zone="${z}" aria-pressed="${state.zone === z}">${esc(zoneLabel(z))}</button>`).join("");
   $("#themes").innerHTML = [["", t("theme.all")], ...THEMES.map((x) => [x, t("theme." + x)])]
     .map(([v, l]) => `<button class="chip" data-theme="${v}" aria-pressed="${state.theme === v}">${esc(l)}</button>`).join("");
+  const zone = state.zone !== "all", theme = !!state.theme;
+  $("#dd-zone").innerHTML = `📍 <b>${esc(zoneLabel(state.zone))}</b> ▾`;
+  $("#dd-zone").classList.toggle("on", zone);
+  $("#dd-theme").innerHTML = `🗂 <b>${esc(theme ? t("theme." + state.theme) : t("theme.all"))}</b> ▾`;
+  $("#dd-theme").classList.toggle("on", theme);
+  const n = zone + theme;
+  $("#filter-btn").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg> ${esc(t("filters.button"))}${n ? ` · ${n}` : ""}`;
+}
+const panel = () => $("#filter-panel");
+function openPanel(show) {
+  panel().hidden = !show;
+  document.body.classList.toggle("panel-open", show);
 }
 document.addEventListener("click", (e) => {
   const z = e.target.closest("[data-zone]");
   const th = e.target.closest("[data-theme]");
   if (z) { state.zone = z.dataset.zone; localStorage.setItem("cp.zone", state.zone); renderFilters(); route(); }
   if (th) { state.theme = th.dataset.theme; localStorage.setItem("cp.theme", state.theme); renderFilters(); route(); }
+  if ((z || th) && !matchMedia("(max-width: 760px)").matches) openPanel(false);
+  if (e.target.closest("[data-open], #filter-btn")) { openPanel(panel().hidden); return; }
+  if (e.target.closest("#fp-close")) { openPanel(false); return; }
+  if (!panel().hidden && !e.target.closest("#filter-panel")) openPanel(false);
+  // "More" menu (computer) and sheet (phone)
+  const mb = e.target.closest("#more-btn");
+  const menu = $("#more-menu");
+  if (mb) { menu.hidden = !menu.hidden; mb.setAttribute("aria-expanded", String(!menu.hidden)); return; }
+  if (!menu.hidden && !e.target.closest("#more-menu")) { menu.hidden = true; $("#more-btn").setAttribute("aria-expanded", "false"); }
+  if (e.target.closest("#tab-more")) { $("#more-sheet").hidden = false; return; }
+  if (e.target.closest("[data-close-sheet]") || e.target.id === "more-sheet" || e.target.closest("#more-sheet a")) $("#more-sheet").hidden = true;
+  if (e.target.closest("#more-menu a")) menu.hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  openPanel(false); $("#more-menu").hidden = true; $("#more-sheet").hidden = true;
 });
 const filterQuery = () => {
   const p = new URLSearchParams();
@@ -589,6 +619,11 @@ async function renderStatus() {
   const st = await api("status").catch(() => null);
   if (!st) return;
   $("#version").textContent = "v" + st.version;
+  const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  const outlets = (state.sources || []).filter((x) => x.enabled).length;
+  $("#issue").textContent = t("ear.issue", { n: day, s: outlets });
+  $("#ear-stats").textContent = t("ear.stats", { a: (st.articles ?? 0).toLocaleString(state.lang), t: st.topics ?? 0 });
+  $("#ear-home").textContent = state.settings.home?.name || "";
   const when = st.last_refresh ? t("status.updated", { time: ago(st.last_refresh) }) : "";
   $("#status").innerHTML = `${when ? esc(when) + " · " : ""}<button id="refresh">${esc(st.refreshing ? t("status.refreshing") : t("status.refresh"))}</button>`;
   $("#refresh").onclick = async () => {
@@ -608,9 +643,14 @@ async function route() {
   const [page, arg] = hash.split("/");
   const name = page || "today";
   const navName = ["trends", "people", "person", "words", "agenda", "diet", "removed", "blindspots", "behind", "archive", "source"].includes(name) ? "explore" : name;
-  document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
+  document.querySelectorAll("#mainnav a, #tabbar [data-route], #more-sheet a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
+  const inMore = ["latest", "watch", "sports", "saved", "sources", "settings", "admin", "story"].includes(navName);
+  $("#tab-more").classList.toggle("active", inMore);
+  $("#more-btn").classList.toggle("active", ["sports", "saved", "sources", "settings", "admin"].includes(navName));
   document.body.classList.toggle("is-admin", name === "admin");
-  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind", "summary"].includes(name));
+  const filtered = ["today", "latest", "blindspots", "behind", "summary"].includes(name);
+  $("#filters").classList.toggle("hidden", !filtered);
+  $("#filter-btn").style.visibility = filtered ? "" : "hidden";
   document.body.classList.toggle("is-wide", name === "investigate");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
