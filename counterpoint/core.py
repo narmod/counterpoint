@@ -54,6 +54,7 @@ class Engine:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
         self.db = DB(data_dir / "counterpoint.db")
+        self.db.on_put = lambda key: self.invalidate()
         self.geo = Gazetteer(data_dir / "cache")
         self.ownership = Ownership(data_dir / "cache")
         self.catalogue = yaml.safe_load(CATALOGUE.read_text("utf-8"))
@@ -63,6 +64,7 @@ class Engine:
     def load_reference_data(self) -> None:
         self.geo.load()
         self.ownership.load()
+        self.invalidate()
 
     # -- settings ---------------------------------------------------------------------
     @property
@@ -79,6 +81,18 @@ class Engine:
 
     # -- sources ----------------------------------------------------------------------
     def sources(self) -> list[dict]:
+        # computing owners and scores for ~100 outlets is not free: keep the result until something changes
+        cached = getattr(self, "_sources_cache", None)
+        if cached and time.time() - cached[0] < 60:
+            return [dict(s) for s in cached[1]]
+        out = self._build_sources()
+        self._sources_cache = (time.time(), out)
+        return [dict(s) for s in out]
+
+    def invalidate(self) -> None:
+        self._sources_cache = None
+
+    def _build_sources(self) -> list[dict]:
         prefs = self.db.get("source_prefs") or {}
         custom = self.db.get("custom_sources") or []
         overrides = self.db.get("source_overrides") or {}

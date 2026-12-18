@@ -91,6 +91,10 @@ class DB:
         rows = self.query("SELECT value FROM kv WHERE key=?", (key,))
         return json.loads(rows[0]["value"]) if rows else default
 
+    on_put = None   # called after every write of a setting (the engine drops its caches)
+
     def put(self, key: str, value) -> None:
         self.execute("INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                      (key, json.dumps(value, ensure_ascii=False)))
+        if self.on_put:
+            self.on_put(key)
