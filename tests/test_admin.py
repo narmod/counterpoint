@@ -59,7 +59,7 @@ def test_export_import():
 def test_password(monkeypatch):
     monkeypatch.setattr(appmod, "ADMIN_PASSWORD", "secret")
     assert client.get("/api/admin/sources").status_code == 401
-    assert client.get("/api/admin/auth").json() == {"required": True, "ok": False}
+    assert client.get("/api/admin/auth").json() == {"required": True, "ok": False, "from_env": True}
     assert client.get("/api/admin/sources", headers={"X-Admin-Password": "secret"}).status_code == 200
 
 

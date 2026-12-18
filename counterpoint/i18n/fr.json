@@ -140,7 +140,7 @@
   "admin.tab.scale": "Barème du score",
   "admin.tab.backup": "Sauvegarde",
   "admin.auth.password": "Mot de passe administrateur",
-  "admin.auth.help": "Défini dans la variable COUNTERPOINT_ADMIN_PASSWORD du conteneur.",
+  "admin.auth.help": "Le mot de passe choisi dans Admin › Sauvegarde, ou celui de la variable COUNTERPOINT_ADMIN_PASSWORD.",
   "admin.auth.enter": "Entrer",
   "admin.auth.wrong": "Mot de passe incorrect",
   "admin.search": "Chercher une source…",
@@ -737,5 +737,16 @@
   "ear.morning": "Édition du matin",
   "ear.evening": "Édition du soir",
   "ear.issue": "N° {n} · {s} médias",
-  "ear.stats": "{a} articles · {t} sujets"
+  "ear.stats": "{a} articles · {t} sujets",
+  "admin.pw.title": "Mot de passe administrateur",
+  "admin.pw.new": "Nouveau mot de passe",
+  "admin.pw.help": "6 caractères au moins. Il protège toute la page Admin ; la lecture reste libre.",
+  "admin.pw.save": "Enregistrer le mot de passe",
+  "admin.pw.remove": "Retirer le mot de passe",
+  "admin.pw.remove.confirm": "Retirer le mot de passe ? La page Admin sera ouverte à tout le réseau.",
+  "admin.pw.on": "La page Admin est protégée par un mot de passe.",
+  "admin.pw.off": "Aucun mot de passe : la page Admin est ouverte à tout le réseau.",
+  "admin.pw.env": "Le mot de passe est fixé par la variable COUNTERPOINT_ADMIN_PASSWORD du conteneur.",
+  "admin.pw.saved": "Mot de passe enregistré",
+  "admin.pw.removed": "Mot de passe retiré"
 }

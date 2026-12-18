@@ -329,7 +329,22 @@ function tabBackup(body) {
     <div><h4>${esc(t("admin.backup.export"))}</h4><p class="meta">${esc(t("admin.backup.export.help"))}</p>
       <button class="btn" id="export">${esc(t("admin.backup.download"))}</button></div>
     <div><h4>${esc(t("admin.backup.import"))}</h4><p class="meta">${esc(t("admin.backup.import.help"))}</p>
-      <input type="file" id="import" accept="application/json,.json"></div></div>`;
+      <input type="file" id="import" accept="application/json,.json"></div>
+    <form id="admin-pw"><h4>${esc(t("admin.pw.title"))}</h4><p class="meta" id="admin-pw-state"></p>
+      ${field(t("admin.pw.new"), input("pw", "", "password", 'autocomplete="new-password" minlength="6"'), t("admin.pw.help"))}
+      <div><button class="btn" type="submit">${esc(t("admin.pw.save"))}</button>
+        <button class="btn ghost" type="button" id="admin-pw-off">${esc(t("admin.pw.remove"))}</button></div></form></div>`;
+  aapi("auth").then((a) => {
+    $("#admin-pw-state").textContent = t(a.from_env ? "admin.pw.env" : a.required ? "admin.pw.on" : "admin.pw.off");
+    if (a.from_env) $("#admin-pw").querySelectorAll("input, button").forEach((x) => (x.disabled = true));
+  });
+  const savePw = async (pw) => {
+    await aapi("password", { method: "PUT", body: { password: pw } });
+    if (pw) sessionStorage.setItem("cp.admin", pw); else sessionStorage.removeItem("cp.admin");
+    toast(t(pw ? "admin.pw.saved" : "admin.pw.removed")); tabBackup(body);
+  };
+  $("#admin-pw").addEventListener("submit", (e) => { e.preventDefault(); if (e.target.pw.value.length >= 6) savePw(e.target.pw.value).catch((err) => toast(err.message)); });
+  $("#admin-pw-off").addEventListener("click", () => { if (confirm(t("admin.pw.remove.confirm"))) savePw("").catch((err) => toast(err.message)); });
   $("#export").addEventListener("click", async () => {
     const cfg = await aapi("export");
     const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });

@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-
-import hmac
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -582,17 +582,51 @@ async def refresh():
 
 
 # -- admin ------------------------------------------------------------------------------
-# Optional password (environment variable COUNTERPOINT_ADMIN_PASSWORD). Without it the admin
-# page is open to anyone who can reach the app, which is fine on a home network.
+# Optional admin password: the environment variable COUNTERPOINT_ADMIN_PASSWORD, or one chosen in Admin › Password
+# (kept as a salted PBKDF2 hash in the database). Without either, the admin page is open to anyone on the network.
+def _hash_password(pw: str, salt: bytes | None = None) -> str:
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 200_000)
+    return salt.hex() + "$" + digest.hex()
+
+
+def admin_password_set() -> bool:
+    return bool(ADMIN_PASSWORD or engine.db.get("admin_password_hash"))
+
+
+def admin_password_ok(pw: str) -> bool:
+    if ADMIN_PASSWORD:
+        return hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode())
+    stored = engine.db.get("admin_password_hash")
+    if not stored:
+        return True
+    salt, _ = stored.split("$", 1)
+    return hmac.compare_digest(_hash_password(pw, bytes.fromhex(salt)), stored)
+
+
 def admin_auth(x_admin_password: str = Header(default="")):
-    if ADMIN_PASSWORD and not hmac.compare_digest(x_admin_password.encode(), ADMIN_PASSWORD.encode()):
+    if not admin_password_ok(x_admin_password):
         raise HTTPException(401, "admin password required")
+
+
+@app.put("/api/admin/password", dependencies=[Depends(admin_auth)])
+def admin_set_password(body: dict = Body(...)):
+    if ADMIN_PASSWORD:
+        raise HTTPException(409, "set by the COUNTERPOINT_ADMIN_PASSWORD variable")
+    pw = str(body.get("password") or "")
+    if not pw:
+        engine.db.execute("DELETE FROM kv WHERE key='admin_password_hash'")
+        return {"required": False}
+    if len(pw) < 6:
+        raise HTTPException(400, "6 characters at least")
+    engine.db.put("admin_password_hash", _hash_password(pw))
+    return {"required": True}
 
 
 @app.get("/api/admin/auth")
 def admin_auth_info(x_admin_password: str = Header(default="")):
-    ok = not ADMIN_PASSWORD or hmac.compare_digest(x_admin_password.encode(), ADMIN_PASSWORD.encode())
-    return {"required": bool(ADMIN_PASSWORD), "ok": ok}
+    return {"required": admin_password_set(), "ok": admin_password_ok(x_admin_password),
+            "from_env": bool(ADMIN_PASSWORD)}
 
 
 @app.get("/api/admin/sources", dependencies=[Depends(admin_auth)])

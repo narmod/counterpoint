@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.16.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.16.1** · Licence AGPL-3.0
 
 ## What it does
 

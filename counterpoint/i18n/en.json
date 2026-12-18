@@ -140,7 +140,7 @@
   "admin.tab.scale": "Score scale",
   "admin.tab.backup": "Backup",
   "admin.auth.password": "Admin password",
-  "admin.auth.help": "Set with the COUNTERPOINT_ADMIN_PASSWORD variable of the container.",
+  "admin.auth.help": "The password chosen in Admin › Backup, or the COUNTERPOINT_ADMIN_PASSWORD variable.",
   "admin.auth.enter": "Enter",
   "admin.auth.wrong": "Wrong password",
   "admin.search": "Find a source…",
@@ -737,5 +737,16 @@
   "ear.morning": "Morning edition",
   "ear.evening": "Evening edition",
   "ear.issue": "No. {n} · {s} outlets",
-  "ear.stats": "{a} articles · {t} stories"
+  "ear.stats": "{a} articles · {t} stories",
+  "admin.pw.title": "Admin password",
+  "admin.pw.new": "New password",
+  "admin.pw.help": "6 characters at least. It protects the whole Admin page; reading stays open.",
+  "admin.pw.save": "Save the password",
+  "admin.pw.remove": "Remove the password",
+  "admin.pw.remove.confirm": "Remove the password? The Admin page will be open to the whole network.",
+  "admin.pw.on": "The Admin page is protected by a password.",
+  "admin.pw.off": "No password: the Admin page is open to the whole network.",
+  "admin.pw.env": "The password is set by the container's COUNTERPOINT_ADMIN_PASSWORD variable.",
+  "admin.pw.saved": "Password saved",
+  "admin.pw.removed": "Password removed"
 }
