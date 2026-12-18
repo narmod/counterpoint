@@ -368,5 +368,14 @@
   "settings.country.sources": "{n} médias",
   "settings.country.help": "Sert pour l'onglet national, la presse étrangère des enquêtes et les médias activés par défaut.",
   "sources.bycountry": "Médias par pays",
-  "sources.allcountries": "Tous les pays"
+  "sources.allcountries": "Tous les pays",
+  "sort.label": "Trier :",
+  "sort.date": "Plus récents",
+  "sort.independence": "Plus indépendants d'abord",
+  "sort.trust": "Ma confiance d'abord",
+  "sort.min": "Indépendance :",
+  "sort.min.all": "toutes les notes",
+  "sort.min.n": "{n} et plus",
+  "trust.title": "Ma confiance : {n} sur 5",
+  "trust.set": "Ma confiance dans ce média (cliquez à nouveau pour effacer)"
 }

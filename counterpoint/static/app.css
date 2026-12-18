@@ -439,3 +439,11 @@ dialog.admin-dialog { max-width: min(860px, 96vw); width: 860px; max-height: 92v
 .country-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 18px; }
 h3.by-country { font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin: 22px 0 6px; }
 .admin-bar select { padding: 7px 10px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper-2); color: var(--ink); }
+.sortbar { display: flex; gap: 16px; flex-wrap: wrap; font: 13px var(--sans); color: var(--ink-3); margin: 10px 0 4px; }
+.sortbar select, #inv-min { padding: 5px 8px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper-2); color: var(--ink); font: 13px var(--sans); }
+.trust { color: #c8961e; font-size: 12px; letter-spacing: -1px; margin-left: 4px; }
+.trust-set { margin-left: 8px; white-space: nowrap; }
+.trust-set button { border: 0; background: none; padding: 0 1px; cursor: pointer; font-size: 15px; color: var(--rule); }
+.trust-set button.on { color: #c8961e; }
+.trust-set:hover button { color: var(--rule); }
+.trust-set button:hover, .trust-set button:has(~ button:hover) { color: #e0b040; }

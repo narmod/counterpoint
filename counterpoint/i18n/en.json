@@ -368,5 +368,14 @@
   "settings.country.sources": "{n} outlets",
   "settings.country.help": "Used for the national tab, the foreign press in investigations and the outlets turned on by default.",
   "sources.bycountry": "Outlets by country",
-  "sources.allcountries": "All countries"
+  "sources.allcountries": "All countries",
+  "sort.label": "Sort:",
+  "sort.date": "Newest",
+  "sort.independence": "Most independent first",
+  "sort.trust": "My trust first",
+  "sort.min": "Independence:",
+  "sort.min.all": "any score",
+  "sort.min.n": "{n} and above",
+  "trust.title": "My trust: {n} out of 5",
+  "trust.set": "My trust in this outlet (click again to clear)"
 }

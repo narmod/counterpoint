@@ -168,3 +168,24 @@ def test_home_country_setting():
         assert codes["FR"] > 50 and codes["TN"] == 2
     finally:
         client.put("/api/settings", json={"country": "FR"})
+
+
+def test_trust_and_sort():
+    from fastapi.testclient import TestClient
+    client = TestClient(appmod.app)
+    eng = appmod.engine
+    now = time.time()
+    for i, sid in enumerate(("lemonde", "mediapart", "lefigaro")):
+        eng.db.execute("INSERT OR IGNORE INTO articles(source_id, feed_url, guid, url, title, summary, published, fetched,"
+                       " scope, country) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                       (sid, "f", f"sort-{sid}", f"https://ex.org/{sid}", f"Titre {sid}", "", now - i * 60, now, "national", "FR"))
+    assert client.patch("/api/sources/lefigaro", json={"trust": 7}).status_code == 400
+    assert client.patch("/api/sources/lefigaro", json={"trust": 5}).json()["trust"] == 5
+    by_trust = [a["source_id"] for a in client.get("/api/articles", params={"sort": "trust", "q": "Titre"}).json()]
+    assert by_trust[0] == "lefigaro"
+    by_score = client.get("/api/articles", params={"sort": "independence", "q": "Titre"}).json()
+    scores = [a["score"] or 0 for a in by_score]
+    assert scores == sorted(scores, reverse=True)
+    high = client.get("/api/articles", params={"min_score": 80, "q": "Titre"}).json()
+    assert all(a["score"] >= 80 for a in high) and "lemonde" not in {a["source_id"] for a in high}
+    assert client.patch("/api/sources/lefigaro", json={"trust": 0}).json()["trust"] is None

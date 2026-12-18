@@ -118,6 +118,7 @@ class Engine:
             p = prefs.get(s["id"], {})
             s["enabled"] = p.get("enabled", s.get("default", False) and self._near_home(s, home, home_lang))
             s["camp"] = p.get("camp", s.get("camp", "independent"))
+            s["trust"] = p.get("trust")
             s["custom"] = src in custom
             owners = self.ownership.owners(s["ownership_name"]) if s.get("ownership_name") else None
             s["owners"] = owners
@@ -141,6 +142,16 @@ class Engine:
     def set_source_pref(self, source_id: str, **values) -> None:
         prefs = self.db.get("source_prefs") or {}
         prefs.setdefault(source_id, {}).update({k: v for k, v in values.items() if v is not None})
+        self.db.put("source_prefs", prefs)
+
+    def set_trust(self, source_id: str, trust: int | None) -> None:
+        """The reader's own trust in an outlet, 1 to 5 stars (None: no opinion)."""
+        prefs = self.db.get("source_prefs") or {}
+        p = prefs.setdefault(source_id, {})
+        if trust:
+            p["trust"] = int(trust)
+        else:
+            p.pop("trust", None)
         self.db.put("source_prefs", prefs)
 
     def add_custom_source(self, name: str, site: str, feeds: list[str], camp: str, scope: str,
@@ -443,7 +454,7 @@ class Engine:
         return "1=1", []
 
     def articles(self, zone=None, theme=None, source=None, camp=None, q=None, topic=None,
-                 limit=60, offset=0) -> list[dict]:
+                 limit=60, offset=0, sort="date", min_score=0, min_trust=0) -> list[dict]:
         where, params = self._zone_filter(zone)
         sql = f"SELECT * FROM articles WHERE {where}"
         enabled = [s["id"] for s in self.sources() if s["enabled"]] + ["googlenews-local"]
@@ -464,6 +475,14 @@ class Engine:
         sql += " ORDER BY published DESC"
         rows = self.db.query(sql, params)
         rows = self._post_filter(rows, zone, camp)
+        if min_score:
+            rows = [r for r in rows if (r.get("score") or 0) >= min_score]
+        if min_trust:
+            rows = [r for r in rows if (r.get("trust") or 0) >= min_trust]
+        if sort == "independence":    # most independent outlets first, newest first within an outlet score
+            rows.sort(key=lambda r: (-(r.get("score") or 0), -r["published"]))
+        elif sort == "trust":         # the reader's stars first (unrated outlets last), then newest
+            rows.sort(key=lambda r: (-(r.get("trust") or 0), -r["published"]))
         return rows[offset: offset + limit]
 
     def _post_filter(self, rows: list[dict], zone: str | None, camp: str | None) -> list[dict]:
@@ -489,6 +508,8 @@ class Engine:
             r["camp"] = src.get("camp")
             r["source_name"] = src.get("name")
             r["paywall"] = src.get("paywall")
+            r["score"] = (src.get("independence") or {}).get("score")
+            r["trust"] = src.get("trust")
             r["favorite"] = r["id"] in favs
             out.append(r)
         return out

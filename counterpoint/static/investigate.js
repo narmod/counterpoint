@@ -1,6 +1,6 @@
 // Investigation mode: search a subject everywhere, then read the results in order
 // (timeline, events, outlets, countries, names quoted). Results are kept as case files.
-import { $, api, esc, safeUrl, t, toast, ago, countryName, state, scoreBadge, renderReader } from "./app.js";
+import { $, api, esc, safeUrl, t, toast, ago, countryName, state, scoreBadge, stars, renderReader } from "./app.js";
 
 const GROUPS = ["mainstream", "independent", "foreign", "other"];
 const ALL_COUNTRIES = ["FR", "US", "GB", "DE", "ES", "IT", "BE", "CH", "CA", "UA", "RU", "IL", "PS", "LB", "IR", "SY", "TR",
@@ -152,7 +152,7 @@ function renderResult(el, inv) {
   const arts = inv.articles;
   const outlets = inv.outlets.length;
   const countries = inv.countries.filter((c) => c.code !== "?").length;
-  const view = { tab: "events", group: "", country: "", day: "", text: "", sort: "desc", expanded: false };
+  const view = { tab: "events", group: "", country: "", day: "", text: "", sort: "desc", minScore: 0, expanded: false };
   el.innerHTML = `<div class="inv-result">
     <h2 class="section-title">${esc(inv.name)}<small>${esc(fmtDate(p.date_from))} → ${esc(fmtDate(p.date_to))}</small></h2>
     <div class="inv-kpis">
@@ -209,6 +209,7 @@ function renderResult(el, inv) {
   el.onchange = (e) => {
     if (e.target.id === "inv-sort") { view.sort = e.target.value; draw(); }
     if (e.target.id === "inv-ctry") { view.country = e.target.value; draw(); }
+    if (e.target.id === "inv-min") { view.minScore = +e.target.value; draw(); }
   };
   $("#inv-edit", el).onclick = () => renderForm(el, p);
   $("#inv-rerun", el).onclick = () => rerun(p);
@@ -265,7 +266,7 @@ function line(inv, a, { showGroup = true } = {}) {
   const ext = a.via_google && !a.local_id;
   return `<div class="inv-art">
     <div class="src">${showGroup ? `<span class="gdot ${esc(a.group)}"></span>` : ""}${a.country ? `<span title="${esc(countryName(a.country))}">${flag(a.country)}</span>` : ""}
-      <b>${esc(a.source_name)}</b>${scoreBadge(src)}<span class="meta">${esc(fmtDay(a.published, { day: "numeric", month: "short", year: "numeric" }))}</span></div>
+      <b>${esc(a.source_name)}</b>${scoreBadge(src)}${stars(src?.trust)}<span class="meta">${esc(fmtDay(a.published, { day: "numeric", month: "short", year: "numeric" }))}</span></div>
     <a href="${ext ? safeUrl(href) : href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>${esc(title(a))}${ext ? " ↗" : ""}</a>
     ${a.title_tr ? `<div class="meta orig">${esc(a.title)}</div>` : ""}
     ${a.summary ? `<p>${esc(a.summary.length > 220 ? a.summary.slice(0, 217) + "…" : a.summary)}</p>` : ""}</div>`;
@@ -296,13 +297,21 @@ function articlesHtml(inv, view) {
     const q = view.text.toLowerCase();
     list = list.filter((a) => (title(a) + " " + a.title + " " + (a.summary || "") + " " + a.source_name).toLowerCase().includes(q));
   }
-  list = [...list].sort((a, b) => view.sort === "asc" ? a.published - b.published : b.published - a.published);
+  const trustOf = (a) => (a.source_id && state.sourceMap[a.source_id]?.trust) || 0;
+  if (view.minScore) list = list.filter((a) => (a.score || 0) >= view.minScore);
+  list = [...list].sort((a, b) => view.sort === "asc" ? a.published - b.published
+    : view.sort === "independence" ? (b.score || 0) - (a.score || 0) || b.published - a.published
+    : view.sort === "trust" ? trustOf(b) - trustOf(a) || b.published - a.published
+    : b.published - a.published);
   const filters = [view.group && t("inv.g." + view.group), view.country && countryName(view.country), view.day && fmtDate(view.day)].filter(Boolean);
   const ctry = inv.countries.map((c) => `<option value="${esc(c.code)}" ${view.country === c.code ? "selected" : ""}>${c.code === "?" ? "?" : esc(countryName(c.code))} (${c.count})</option>`).join("");
   const shown = view.expanded ? list : list.slice(0, 150);
   return `<div class="inv-filters"><input id="inv-q" type="search" placeholder="${esc(t("inv.filter"))}" value="${esc(view.text)}">
       <select id="inv-ctry"><option value="">${esc(t("inv.allcountries"))}</option>${ctry}</select>
-      <select id="inv-sort"><option value="desc" ${view.sort === "desc" ? "selected" : ""}>${esc(t("inv.sort.desc"))}</option><option value="asc" ${view.sort === "asc" ? "selected" : ""}>${esc(t("inv.sort.asc"))}</option></select>
+      <select id="inv-sort"><option value="desc" ${view.sort === "desc" ? "selected" : ""}>${esc(t("inv.sort.desc"))}</option><option value="asc" ${view.sort === "asc" ? "selected" : ""}>${esc(t("inv.sort.asc"))}</option>
+        <option value="independence" ${view.sort === "independence" ? "selected" : ""}>${esc(t("sort.independence"))}</option>
+        <option value="trust" ${view.sort === "trust" ? "selected" : ""}>${esc(t("sort.trust"))}</option></select>
+      <select id="inv-min">${[0, 40, 50, 65, 80].map((n) => `<option value="${n}" ${view.minScore === n ? "selected" : ""}>${esc(n ? t("sort.min.n", { n }) : t("sort.min.all"))}</option>`).join("")}</select>
       ${filters.length ? `<button class="chip" id="inv-clear">✕ ${esc(filters.join(" · "))}</button>` : ""}
       <span class="meta">${esc(t("inv.count", { n: list.length }))}</span></div>
     <div class="inv-list">${shown.map((a) => line(inv, a)).join("") || `<p class="empty">${esc(t("inv.none.found"))}</p>`}</div>

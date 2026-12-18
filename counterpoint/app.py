@@ -161,6 +161,11 @@ def patch_source(source_id: str, body: dict = Body(...)):
     camp = body.get("camp")
     if camp is not None and camp not in ("mainstream", "independent"):
         raise HTTPException(400, "camp must be mainstream or independent")
+    trust = body.get("trust", "keep")
+    if trust != "keep":
+        if trust not in (None, 0, 1, 2, 3, 4, 5):
+            raise HTTPException(400, "trust must be 1 to 5 (0 or null to clear)")
+        engine.set_trust(source_id, trust or None)
     engine.set_source_pref(source_id, enabled=body.get("enabled"), camp=camp)
     if camp:
         engine.rebuild_topics()
@@ -197,9 +202,10 @@ def delete_source(source_id: str):
 # -- news -------------------------------------------------------------------------------
 @app.get("/api/articles")
 def articles(zone: str | None = None, theme: str | None = None, source: str | None = None,
-             camp: str | None = None, q: str | None = None, limit: int = 60, offset: int = 0):
+             camp: str | None = None, q: str | None = None, limit: int = 60, offset: int = 0,
+             sort: str = "date", min_score: int = 0, min_trust: int = 0):
     return engine.articles(zone=zone, theme=theme, source=source, camp=camp, q=q,
-                           limit=min(limit, 200), offset=offset)
+                           limit=min(limit, 200), offset=offset, sort=sort, min_score=min_score, min_trust=min_trust)
 
 
 async def _read(url: str, title: str | None, public_only: bool) -> dict:

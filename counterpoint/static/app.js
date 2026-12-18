@@ -86,6 +86,7 @@ function articleLink(a, text) {
   if (readerOn() && a.id && !/news\.google\.com/.test(a.url || "")) return `<a href="#/read/${a.id}">${text}</a>`;
   return `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${text}</a>`;
 }
+export const stars = (n) => n ? `<span class="trust" title="${esc(t("trust.title", { n }))}">${"★".repeat(n)}</span>` : "";
 export function scoreBadge(src) {
   const ind = src?.independence;
   if (!ind) return "";
@@ -98,7 +99,7 @@ function articleCard(a, { image = true } = {}) {
   const img = image && a.image ? `<img src="${safeUrl(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
   const place = a.commune ? `<span class="place">📍 ${esc(a.commune)}${a.distance_km != null ? ` · ${a.distance_km} km` : ""}</span>` : "";
   return `<article class="article ${img ? "with-img" : ""}">
-    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}
+    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}${stars(src.trust)}
       ${a.paywall === "full" ? `<span class="lock">${esc(t("article.paywall"))}</span>` : ""}
       <span class="meta">${ago(a.published)}</span></div>
     <h4>${articleLink(a, esc(a.title))}</h4>
@@ -206,12 +207,18 @@ async function loadAbroad(id) {
 
 async function viewLatest(el) {
   let offset = 0; let q = "";
+  let sort = localStorage.getItem("cp.sort") || "date";
+  let minScore = +(localStorage.getItem("cp.minScore") || 0);
+  const opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${esc(label)}</option>`;
   el.innerHTML = `<div class="feed"><h2 class="section-title">${esc(t("latest.title"))}<small>${esc(zoneLabel(state.zone))}</small></h2>
-    <input class="search" type="search" placeholder="${esc(t("latest.search"))}" id="q"><div id="list"></div>
+    <input class="search" type="search" placeholder="${esc(t("latest.search"))}" id="q">
+    <div class="sortbar"><label>${esc(t("sort.label"))} <select id="sort">${opt("date", sort, t("sort.date"))}${opt("independence", sort, t("sort.independence"))}${opt("trust", sort, t("sort.trust"))}</select></label>
+      <label>${esc(t("sort.min"))} <select id="minscore">${[0, 40, 50, 65, 80].map((n) => opt(n, minScore, n ? t("sort.min.n", { n }) : t("sort.min.all"))).join("")}</select></label></div>
+    <div id="list"></div>
     <button class="btn ghost more" id="more">${esc(t("latest.more"))}</button></div>`;
   const load = async (reset) => {
     if (reset) { offset = 0; $("#list").innerHTML = loading(); }
-    const rows = await api(`articles?limit=40&offset=${offset}&${filterQuery()}${q ? "&q=" + encodeURIComponent(q) : ""}`);
+    const rows = await api(`articles?limit=40&offset=${offset}&sort=${sort}&min_score=${minScore}&${filterQuery()}${q ? "&q=" + encodeURIComponent(q) : ""}`);
     const html = rows.map((a) => articleCard(a)).join("");
     if (reset) $("#list").innerHTML = html || `<p class="empty">${esc(t("latest.empty"))}</p>`;
     else $("#list").insertAdjacentHTML("beforeend", html);
@@ -221,6 +228,8 @@ async function viewLatest(el) {
   let timer;
   $("#q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); load(true); }, 300); });
   $("#more").addEventListener("click", () => load(false));
+  $("#sort").addEventListener("change", (e) => { sort = e.target.value; localStorage.setItem("cp.sort", sort); load(true); });
+  $("#minscore").addEventListener("change", (e) => { minScore = +e.target.value; localStorage.setItem("cp.minScore", minScore); load(true); });
   await load(true);
 }
 
@@ -312,7 +321,9 @@ async function viewSources(el, onlyCountry) {
     `<button class="chip" data-country="${esc(c)}" aria-pressed="${c === pick}">${esc(label)} <span class="meta">${n}</span></button>`).join("")}</div>`;
   const row = (s) => `<div class="source">
       <label class="switch"><input type="checkbox" data-toggle="${esc(s.id)}" ${s.enabled ? "checked" : ""} aria-label="${esc(s.name)}"><span></span></label>
-      <div class="name"><a href="${safeUrl(s.site)}" target="_blank" rel="noopener">${esc(s.name)}</a> ${scoreBadge(s)}</div>
+      <div class="name"><a href="${safeUrl(s.site)}" target="_blank" rel="noopener">${esc(s.name)}</a> ${scoreBadge(s)}
+        <span class="trust-set" title="${esc(t("trust.set"))}">${[1, 2, 3, 4, 5].map((n) =>
+          `<button data-trust="${esc(s.id)}" data-n="${n}" class="${(s.trust || 0) >= n ? "on" : ""}" aria-label="${esc(t("trust.title", { n }))}">★</button>`).join("")}</span></div>
       <div class="sub">${esc([s.country ? countryName(s.country) : "", t("paywall." + (s.paywall || "unknown")),
         s.feeds?.length ? "" : t("sources.nofeed")].filter(Boolean).join(" · "))}</div>
       <div class="controls">
@@ -339,6 +350,15 @@ async function viewSources(el, onlyCountry) {
     if (tg || cp) { await loadSources(); toast(t("settings.saved")); }
   });
   el.addEventListener("click", async (e) => {
+    const tr = e.target.closest("[data-trust]");
+    if (tr) {
+      const cur = state.sourceMap[tr.dataset.trust]?.trust || 0;
+      const n = +tr.dataset.n === cur ? 0 : +tr.dataset.n;   // clicking the same star again clears it
+      await api("sources/" + tr.dataset.trust, { method: "PATCH", body: { trust: n } });
+      await loadSources();
+      tr.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.n <= n));
+      return toast(t("settings.saved"));
+    }
     const cc = e.target.closest("[data-country]");
     if (cc) { sessionStorage.setItem("cp.srcCountry", cc.dataset.country); const v = el.cloneNode(false); el.replaceWith(v); return viewSources(v, cc.dataset.country); }
     const del = e.target.closest("[data-delete]");
