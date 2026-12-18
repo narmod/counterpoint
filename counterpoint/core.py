@@ -15,6 +15,7 @@ from .classify import themes_for
 from .db import DB
 from .fetcher import fetch_many
 from .archive import Archive
+from .explore import Explore
 from .insight import Insight, wire_of
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
@@ -78,6 +79,7 @@ class Engine:
         self.refreshing = False
         self.insight = Insight(self)
         self.archive = Archive(self)
+        self.explore = Explore(self)
 
     def load_reference_data(self) -> None:
         self.geo.load()

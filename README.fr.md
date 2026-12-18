@@ -3,13 +3,16 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.12.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.13.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
 - **Résumé** : l'actualité du jour (ou des derniers jours) résumée sans IA, l'essentiel puis thème par thème, imprimable.
 - **Archives** : tous les titres gardés des mois (12 par défaut) après l'effacement des articles, avec recherche
   plein texte, courbe semaine par semaine et premier média à en avoir parlé.
+- **Explorer** : tendances (sujets qui montent et qui retombent), personnalités et la façon dont chaque camp en
+  parle, les mots qui fâchent, l'agenda des dates à venir citées dans l'actu, votre régime d'info, et chaque sujet
+  partageable en image. Angles morts, Coulisses et Archives y sont aussi regroupés.
 - **L'Essentiel** : une une de journal avec les sujets traités par le plus de médias.
 - **Comparer** : chaque sujet s'ouvre sur deux colonnes, grands médias d'un côté, indépendants de l'autre,
   plus une colonne *« Vu du pays concerné »* avec la presse du pays dont on parle.
@@ -134,6 +137,22 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   *Admin › Notifications*.
 - **Sujets suivis** : *Suivre ce sujet* le garde des jours et des semaines ; sa page (`#/story/<id>`) montre la
   chronologie jour par jour, les nouveaux noms, les médias qui continuent ou ont arrêté d'en parler, et un récit IA facultatif.
+- **Explorer** (`#/explore`) regroupe les pages d'analyse, toutes calculées sans IA :
+  - *Tendances* (`#/trends`) : articles par heure pour chaque sujet sur 24 h, les sujets en hausse (3 dernières
+    heures comparées aux 9 précédentes), en baisse et les plus couverts.
+  - *Personnalités* (`#/people`) : les noms repérés dans les titres et résumés sur 48 h, avec la part grands médias /
+    indépendants. Chaque nom a sa fiche (`#/person/<nom>`) : mentions semaine par semaine dans les archives, les mots
+    de chaque camp à son sujet, les noms souvent cités avec lui, les sujets en cours et les derniers articles.
+  - *Les mots qui fâchent* (`#/words`) : les mots qu'un camp emploie nettement plus que l'autre sur 7 jours, puis sujet par sujet.
+  - *Agenda de l'actu* (`#/agenda`) : les dates à venir citées dans les articles de la semaine (dates françaises et
+    anglaises), avec leur phrase, par jour, classées vote, justice, réunion, mobilisation, lancement ou échéance.
+    Repérées automatiquement : à vérifier.
+  - *Mon régime d'info* (`#/diet`) : les articles ouverts depuis Counterpoint sur 7 à 365 jours : part grands médias /
+    indépendants, médias, thèmes, note d'indépendance moyenne, et une alerte avec des sujets de l'autre camp quand
+    80 % des lectures viennent d'un seul côté. Les lectures restent dans la base de votre serveur et s'effacent d'un clic.
+  - *Partager en image* : sur chaque sujet, une image 1080×1350 avec le titre, la barre d'équilibre et les titres des
+    deux colonnes, à partager depuis le téléphone ou à télécharger.
+  - Angles morts, Coulisses et Archives s'ouvrent aussi depuis Explorer.
 - **Angles morts** (`#/blindspots`) : les sujets couverts par au moins deux grands médias et aucun indépendant,
   et l'inverse. Un média compte une fois même s'il publie plusieurs articles. Les filtres de zone et de thème
   s'appliquent, et le nombre minimum de médias se règle.

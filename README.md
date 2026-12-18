@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.12.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.13.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -11,6 +11,9 @@ media side by side, so you can see who covers a story, with which words, and who
   printable.
 - **Archives**: every headline kept for months (12 by default) after the articles are deleted, with a full-text
   search, a week-by-week curve and who covered it first.
+- **Explore**: trends (stories rising and fading), people in the news with how each camp talks about them,
+  loaded words of each camp, a calendar of upcoming dates quoted in the news, your own news diet, and any story
+  shared as an image. Blind spots, Behind the news and Archives are grouped there too.
 - **The essentials**: a front page of the stories covered by the most outlets, laid out like a newspaper.
 - **Compare**: each story opens on two columns, mainstream media on one side, independent media on the other,
   plus a third column *“Seen from the country concerned”* with that country's own press.
@@ -164,6 +167,27 @@ every refresh it takes in the topics that continue it (shared articles) and new 
 Its page (`#/story/<id>`) shows the timeline day by day with the names that appear, which outlets still cover it
 and which stopped, an optional AI account of how it evolved, and notifications like alerts. Its articles are
 kept past the retention period while it is followed.
+
+### Explore
+
+The **Explore** tab (`#/explore`) groups the analysis pages, all computed without AI:
+
+- **Trends** (`#/trends`): articles per hour for each story over 24 hours, with the stories rising (last 3 hours
+  compared with the 9 before), fading, and most covered.
+- **People in the news** (`#/people`): names found in headlines and summaries over 48 hours, with the share of
+  mainstream and independent outlets. Each name has its page (`#/person/<name>`): mentions week by week from the
+  archives, the words each camp uses about them, names often quoted alongside, current stories and latest articles.
+- **Loaded words** (`#/words`): words one camp uses much more than the other over 7 days, then story by story.
+- **News calendar** (`#/agenda`): upcoming dates quoted in the last week's articles (French and English dates),
+  with the sentence around them, sorted by day and tagged vote, justice, meeting, protest, launch or deadline.
+  Found automatically, so check before relying on them.
+- **My news diet** (`#/diet`): the articles you opened from Counterpoint over 7 to 365 days: mainstream /
+  independent split, outlets, themes, average independence score, and a warning with stories from the other camp
+  when 80 % of your reads come from one side. Reads stay in your server's database and can be cleared.
+- **Share as an image**: on each story page, a 1080×1350 image with the headline, the balance bar and both
+  columns' headlines, shared from a phone or downloaded.
+
+Blind spots, Behind the news and Archives are reached from Explore too.
 
 ### Blind spots
 

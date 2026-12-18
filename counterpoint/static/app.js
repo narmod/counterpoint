@@ -99,8 +99,13 @@ const readerOn = () => localStorage.getItem("cp.reader") !== "0";
 // Link to an article: inside the app (reader mode) or straight to the site.
 function articleLink(a, text) {
   if (readerOn() && a.id && !/news\.google\.com/.test(a.url || "")) return `<a href="#/read/${a.id}">${text}</a>`;
-  return `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${text}</a>`;
+  return `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener" ${a.id ? `data-aid="${a.id}"` : ""}>${text}</a>`;
 }
+// "My news diet": an article opened on its site counts as read (the reader mode records its own)
+document.addEventListener("click", (e) => {
+  const l = e.target.closest("a[data-aid]");
+  if (l) navigator.sendBeacon?.(API + "reads/" + l.dataset.aid + "?how=site");
+});
 export const stars = (n) => n ? `<span class="trust" title="${esc(t("trust.title", { n }))}">${"★".repeat(n)}</span>` : "";
 export function scoreBadge(src) {
   const ind = src?.independence;
@@ -194,7 +199,8 @@ async function viewTopic(el, id) {
       <div class="meta">${esc(t("topic.sources", { n: tp.source_count }))} · ${esc(t("topic.articles", { n: tp.article_count }))} · ${ago(tp.last_ts)}</div>
       <div style="max-width:420px">${balance(tp)}</div>
       <div id="follow" class="follow"></div>
-      <p class="meta"><a href="#/archive/${new URLSearchParams({ q: archiveWords(tp.title) }).toString()}">${esc(t("arc.topic"))} →</a></p></div>
+      <p class="meta"><a href="#/archive/${new URLSearchParams({ q: archiveWords(tp.title) }).toString()}">${esc(t("arc.topic"))} →</a>
+        · <a href="#" id="share-img">${esc(t("ex.sh.button"))}</a></p></div>
     <div class="digest">
       <div><h4>${esc(t("topic.summary"))}</h4><ol>${sumItems}</ol><p class="note">${esc(t("topic.summary.note"))}</p></div>
       <div>
@@ -215,6 +221,7 @@ async function viewTopic(el, id) {
     ${tp.silent_sources?.length ? `<p class="silent">${esc(t("topic.silent"))} : ${tp.silent_sources.map(esc).join(", ")}</p>` : ""}`;
   loadAbroad(id);
   import("./ai.js").then((m) => m.aiBox($("#ai-topic"), "topic", "topics/" + id));
+  $("#share-img", el)?.addEventListener("click", async (e) => { e.preventDefault(); (await import("./explore.js")).shareImage(tp); });
   followButton(id);
 }
 
@@ -338,6 +345,7 @@ export function renderReader(el, a, r, { src = null, extra = "" } = {}) {
 const translateOn = () => localStorage.getItem("cp.translate") !== "0";
 
 async function viewRead(el, id) {
+  api(`reads/${id}?how=reader`, { method: "POST" }).catch(() => {});
   const first = await api(`articles/${id}/read`);
   const a = first.article;
   const src = state.sourceMap[a.source_id] || { name: a.source_name || "" };
@@ -598,7 +606,8 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, arg] = hash.split("/");
   const name = page || "today";
-  document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  const navName = ["trends", "people", "person", "words", "agenda", "diet", "blindspots", "behind", "archive", "source"].includes(name) ? "explore" : name;
+  document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   document.body.classList.toggle("is-admin", name === "admin");
   $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind", "summary"].includes(name));
   document.body.classList.toggle("is-wide", name === "investigate");
@@ -618,6 +627,13 @@ async function route() {
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
     else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1), filterQuery);
     else if (name === "source") await (await import("./behind.js")).viewSource(view, decodeURIComponent(arg));
+    else if (name === "explore") (await import("./explore.js")).viewExplore(view);
+    else if (name === "trends") await (await import("./explore.js")).viewTrends(view);
+    else if (name === "people") await (await import("./explore.js")).viewPeople(view);
+    else if (name === "person") await (await import("./explore.js")).viewPerson(view, decodeURIComponent(arg || ""));
+    else if (name === "words") await (await import("./explore.js")).viewWords(view);
+    else if (name === "agenda") await (await import("./explore.js")).viewAgenda(view);
+    else if (name === "diet") await (await import("./explore.js")).viewDiet(view);
     else if (name === "summary") await (await import("./digest.js")).viewSummary(view, hash.split("/").slice(1), filterQuery);
     else if (name === "archive") await (await import("./digest.js")).viewArchive(view, hash.split("/").slice(1));
     else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);

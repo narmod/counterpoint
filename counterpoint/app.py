@@ -482,6 +482,50 @@ def source_stats(source_id: str):
     return st
 
 
+# -- explore: trends, names, words, dates to come, the reader's diet ---------------------------------------
+@app.get("/api/trends")
+def trends(hours: int = 24):
+    return engine.explore.trends(hours=max(6, min(hours, 72)))
+
+
+@app.get("/api/names")
+def names(hours: int = 48):
+    return engine.explore.names(hours=max(6, min(hours, 24 * 7)))
+
+
+@app.get("/api/person")
+def person(name: str):
+    if len(name.strip()) < 3:
+        raise HTTPException(400, "name")
+    return engine.explore.person(name[:80])
+
+
+@app.get("/api/words")
+def camp_vocabulary(days: int = 7):
+    return engine.explore.words(days=max(1, min(days, 30)))
+
+
+@app.get("/api/agenda")
+def agenda(days: int = 120):
+    return engine.explore.agenda(days=max(7, min(days, 365)))
+
+
+@app.post("/api/reads/{article_id}")
+def record_read(article_id: int, how: str = "open"):
+    return {"ok": engine.explore.record_read(article_id, how)}
+
+
+@app.get("/api/diet")
+def diet(days: int = 30):
+    return engine.explore.diet(days=max(1, min(days, 365)))
+
+
+@app.delete("/api/reads")
+def clear_reads():
+    engine.explore.clear_reads()
+    return {"ok": True}
+
+
 @app.get("/api/summary")
 def news_summary(period: str = "day", zone: str | None = None, theme: str | None = None):
     hours = {"day": 24, "topics": float(engine.settings["topic_hours"])}.get(period, 24)
