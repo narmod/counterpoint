@@ -82,3 +82,11 @@ def test_parse_feed_and_urls():
     assert items[0]["title"] == "Hello & welcome"
     assert items[0]["summary"] == "Body text"
     assert normalise_url("https://EX.org/a/?utm_source=x&id=2") == "https://ex.org/a?id=2"
+
+
+def test_catalogue_ships_with_package():
+    from counterpoint.core import CATALOGUE
+    import yaml
+    sources = yaml.safe_load(CATALOGUE.read_text("utf-8"))
+    assert len(sources) > 30
+    assert len({s["id"] for s in sources}) == len(sources)

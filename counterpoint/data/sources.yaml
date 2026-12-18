@@ -1,0 +1,694 @@
+# Counterpoint source catalogue.
+#
+# camp:   mainstream | independent  (the reader can change it in the settings)
+# scope:  local | regional | national | international
+# region / dept: INSEE codes (84 = Auvergne-Rhône-Alpes, 38 = Isère) for local and regional outlets
+# ownership_name: name of the outlet in the Monde diplomatique / Acrimed dataset (owners are looked up there)
+# funding.model: reader_funded | donation_funded | mixed | ad_funded | public_service | unknown
+# funding.shares (optional): revenue breakdown in %, only with funding.evidence (URL of the published accounts)
+# feeds[].checked: false until the feed URL has been tested; the app falls back to auto-discovery on the site.
+#
+# Leanings are deliberately not stored: the app compares camps (mainstream vs independent), not opinions.
+
+- id: franceinfo
+  name: franceinfo
+  site: https://www.francetvinfo.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: France Info
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.francetvinfo.fr/titres.rss, checked: false}
+    - {url: https://www.francetvinfo.fr/politique.rss, theme: politics, checked: false}
+    - {url: https://www.francetvinfo.fr/monde.rss, scope: international, checked: false}
+    - {url: https://www.francetvinfo.fr/sante.rss, theme: health, checked: false}
+    - {url: https://www.francetvinfo.fr/internet.rss, theme: tech, checked: false}
+    - {url: https://www.francetvinfo.fr/economie.rss, theme: economy, checked: false}
+
+- id: lemonde
+  name: Le Monde
+  site: https://www.lemonde.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: Le Monde
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.lemonde.fr/rss/une.xml, checked: false}
+    - {url: https://www.lemonde.fr/international/rss_full.xml, scope: international, checked: false}
+    - {url: https://www.lemonde.fr/politique/rss_full.xml, theme: politics, checked: false}
+    - {url: https://www.lemonde.fr/sante/rss_full.xml, theme: health, checked: false}
+    - {url: https://www.lemonde.fr/pixels/rss_full.xml, theme: tech, checked: false}
+    - {url: https://www.lemonde.fr/sciences/rss_full.xml, theme: science, checked: false}
+    - {url: https://www.lemonde.fr/planete/rss_full.xml, theme: environment, checked: false}
+
+- id: lefigaro
+  name: Le Figaro
+  site: https://www.lefigaro.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: Le Figaro
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.lefigaro.fr/rss/figaro_actualites.xml, checked: false}
+    - {url: https://www.lefigaro.fr/rss/figaro_politique.xml, theme: politics, checked: false}
+    - {url: https://www.lefigaro.fr/rss/figaro_international.xml, scope: international, checked: false}
+    - {url: https://www.lefigaro.fr/rss/figaro_sante.xml, theme: health, checked: false}
+
+- id: liberation
+  name: Libération
+  site: https://www.liberation.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: Libération
+  funding: {model: mixed}
+  feeds:
+    - {url: "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml", checked: false}
+
+- id: leparisien
+  name: Le Parisien
+  site: https://www.leparisien.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: Le Parisien
+  funding: {model: mixed}
+  feeds:
+    - {url: https://feeds.leparisien.fr/leparisien/rss, checked: false}
+
+- id: ouestfrance
+  name: Ouest-France
+  site: https://www.ouest-france.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.ouest-france.fr/rss/une, checked: false}
+
+- id: 20minutes
+  name: 20 Minutes
+  site: https://www.20minutes.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: 20 Minutes
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.20minutes.fr/feeds/rss-une.xml, checked: false}
+
+- id: bfmtv
+  name: BFMTV
+  site: https://www.bfmtv.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: BFM TV
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.bfmtv.com/rss/news-24-7/, checked: false}
+
+- id: cnews
+  name: CNews
+  site: https://www.cnews.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: CNews
+  funding: {model: ad_funded}
+  feeds: []
+
+- id: europe1
+  name: Europe 1
+  site: https://www.europe1.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: Europe 1
+  funding: {model: ad_funded}
+  feeds: []
+
+- id: jdd
+  name: Le Journal du dimanche
+  site: https://www.lejdd.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: Le Journal du dimanche
+  funding: {model: mixed}
+  feeds: []
+
+- id: humanite
+  name: L'Humanité
+  site: https://www.humanite.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.humanite.fr/feed, checked: false}
+
+- id: valeursactuelles
+  name: Valeurs actuelles
+  site: https://www.valeursactuelles.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: Valeurs actuelles
+  funding: {model: mixed}
+  feeds: []
+
+- id: marianne
+  name: Marianne
+  site: https://www.marianne.net
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: Marianne
+  funding: {model: mixed}
+  feeds: []
+
+- id: lepoint
+  name: Le Point
+  site: https://www.lepoint.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: Le Point
+  funding: {model: mixed}
+  feeds: []
+
+- id: lexpress
+  name: L'Express
+  site: https://www.lexpress.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: L’Express
+  funding: {model: mixed}
+  feeds: []
+
+# --- Independent / alternative --------------------------------------------------------
+
+- id: francesoir
+  name: France-Soir
+  site: https://www.francesoir.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  funding: {model: unknown}
+  feeds: []
+
+- id: sudradio
+  name: Sud Radio
+  site: https://www.sudradio.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: Sud Radio
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.sudradio.fr/feed/, checked: false}
+
+- id: frontpopulaire
+  name: Front Populaire
+  site: https://frontpopulaire.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds: []
+
+- id: courrierdesstrateges
+  name: Le Courrier des Stratèges
+  site: https://lecourrierdesstrateges.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lecourrierdesstrateges.fr/feed/, checked: false}
+
+- id: elucid
+  name: Élucid
+  site: https://elucid.media
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds: []
+
+- id: lescrises
+  name: Les Crises
+  site: https://www.les-crises.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://www.les-crises.fr/feed/, checked: false}
+
+- id: epochtimesfr
+  name: Epoch Times France
+  site: https://www.epochtimes.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  funding: {model: unknown}
+  feeds:
+    - {url: https://www.epochtimes.fr/feed, checked: false}
+
+- id: omerta
+  name: Omerta
+  site: https://omertamag.com
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds: []
+
+- id: mediapart
+  name: Mediapart
+  site: https://www.mediapart.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: full
+  default: true
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.mediapart.fr/articles/feed, checked: false}
+
+- id: blast
+  name: Blast
+  site: https://www.blast-info.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  funding: {model: donation_funded}
+  feeds: []
+
+- id: lemedia
+  name: Le Média
+  site: https://www.lemediatv.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  funding: {model: donation_funded}
+  feeds: []
+
+- id: offinvestigation
+  name: Off Investigation
+  site: https://www.off-investigation.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds: []
+
+- id: reporterre
+  name: Reporterre
+  site: https://reporterre.net
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://reporterre.net/spip.php?page=backend", theme: environment, checked: false}
+
+- id: basta
+  name: Basta!
+  site: https://basta.media
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://basta.media/spip.php?page=backend", checked: false}
+
+- id: qg
+  name: QG
+  site: https://qg.media
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds: []
+
+- id: mondediplo
+  name: Le Monde diplomatique
+  site: https://www.monde-diplomatique.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: partial
+  default: true
+  ownership_name: Le Monde diplomatique
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.monde-diplomatique.fr/recents.xml, theme: geopolitics, checked: false}
+
+# --- Local and regional (Isère / Auvergne-Rhône-Alpes) ---------------------------------
+
+- id: ledauphine
+  name: Le Dauphiné Libéré
+  site: https://www.ledauphine.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: local
+  region: "84"
+  dept: "38"
+  paywall: partial
+  default: true
+  ownership_name: Le Dauphiné libéré
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.ledauphine.com/rss, checked: false}
+
+- id: leprogres
+  name: Le Progrès
+  site: https://www.leprogres.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: local
+  region: "84"
+  dept: "69"
+  paywall: partial
+  default: true
+  ownership_name: Le Progrès
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.leprogres.fr/rss, checked: false}
+
+- id: france3ara
+  name: France 3 Auvergne-Rhône-Alpes
+  site: https://france3-regions.francetvinfo.fr/auvergne-rhone-alpes
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: regional
+  region: "84"
+  paywall: none
+  default: true
+  ownership_name: France 3
+  funding: {model: public_service}
+  feeds:
+    - {url: https://france3-regions.francetvinfo.fr/auvergne-rhone-alpes/rss, checked: false}
+
+- id: iciisere
+  name: ici Isère
+  site: https://www.francebleu.fr/isere
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: local
+  region: "84"
+  dept: "38"
+  paywall: none
+  default: false
+  ownership_name: France Bleu
+  funding: {model: public_service}
+  feeds: []
+
+- id: lyoncapitale
+  name: Lyon Capitale
+  site: https://www.lyoncapitale.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: regional
+  region: "84"
+  dept: "69"
+  paywall: partial
+  default: false
+  ownership_name: Lyon Capitale
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.lyoncapitale.fr/feed/, checked: false}
+
+- id: rue89lyon
+  name: Rue89Lyon
+  site: https://www.rue89lyon.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: regional
+  region: "84"
+  dept: "69"
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.rue89lyon.fr/feed/, checked: false}
+
+- id: placegrenet
+  name: Place Gre'net
+  site: https://www.placegrenet.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: local
+  region: "84"
+  dept: "38"
+  paywall: none
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.placegrenet.fr/feed, checked: false}
+
+# --- International -------------------------------------------------------------------
+
+- id: france24
+  name: France 24
+  site: https://www.france24.com/fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  ownership_name: France 24
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.france24.com/fr/rss, checked: false}
+
+- id: rfi
+  name: RFI
+  site: https://www.rfi.fr/fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  ownership_name: Radio France International
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.rfi.fr/fr/rss, checked: false}
+
+- id: courrierinternational
+  name: Courrier international
+  site: https://www.courrierinternational.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: true
+  ownership_name: Courrier international
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.courrierinternational.com/feed/all/rss.xml, checked: false}
+
+- id: legrandcontinent
+  name: Le Grand Continent
+  site: https://legrandcontinent.eu/fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://legrandcontinent.eu/fr/feed/, theme: geopolitics, checked: false}
+
+- id: bbc
+  name: BBC News
+  site: https://www.bbc.com/news
+  country: GB
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://feeds.bbci.co.uk/news/world/rss.xml, checked: false}
+
+- id: guardian
+  name: The Guardian
+  site: https://www.theguardian.com
+  country: GB
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.theguardian.com/world/rss, checked: false}
+
+- id: aljazeera
+  name: Al Jazeera
+  site: https://www.aljazeera.com
+  country: QA
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.aljazeera.com/xml/rss/all.xml, checked: false}
+
+# --- Themes ---------------------------------------------------------------------------
+
+- id: next
+  name: Next
+  site: https://next.ink
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://next.ink/feed/, theme: tech, checked: false}
+
+- id: numerama
+  name: Numerama
+  site: https://www.numerama.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: Numerama
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.numerama.com/feed/, theme: tech, checked: false}
+
+- id: theconversation
+  name: The Conversation France
+  site: https://theconversation.com/fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  funding: {model: mixed}
+  feeds:
+    - {url: https://theconversation.com/fr/articles.atom, theme: science, checked: false}

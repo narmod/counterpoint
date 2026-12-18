@@ -42,11 +42,16 @@ async def _scheduler():
 
 @asynccontextmanager
 async def lifespan(_app):
-    await asyncio.to_thread(engine.load_reference_data)
-    task = asyncio.create_task(_scheduler()) if os.environ.get("COUNTERPOINT_NO_SCHEDULER") != "1" else None
+    async def start():
+        # Reference data (communes, owners) can take a minute to download the first time:
+        # load it in the background so the interface is reachable at once.
+        await asyncio.to_thread(engine.load_reference_data)
+        if os.environ.get("COUNTERPOINT_NO_SCHEDULER") != "1":
+            await _scheduler()
+
+    task = asyncio.create_task(start())
     yield
-    if task:
-        task.cancel()
+    task.cancel()
 
 
 app = FastAPI(title="Counterpoint", version=__version__, lifespan=lifespan)
