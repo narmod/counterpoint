@@ -1,6 +1,7 @@
 """The engine: sources, refresh, classification, topics."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -280,6 +281,10 @@ class Engine:
         feeds += self._home_feeds()
         state = {r["url"]: r for r in self.db.query("SELECT * FROM feed_state")}
         results = await fetch_many(feeds, state)
+        # storing, locating and grouping take CPU time: keep the web server answering meanwhile
+        return await asyncio.to_thread(self._ingest, results, feeds, sources, state)
+
+    def _ingest(self, results: list[dict], feeds: list[dict], sources: list[dict], state: dict) -> dict:
         smap = {s["id"]: s for s in sources}
         smap["googlenews-local"] = {"id": "googlenews-local", "name": "Google News", "scope": "local",
                                     "country": "FR", "lang": "fr", "camp": "mainstream"}

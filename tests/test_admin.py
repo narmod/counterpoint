@@ -90,11 +90,28 @@ def test_read_endpoint(monkeypatch):
                    " VALUES('lemonde','f','g1','https://example.org/a','Budget voté','résumé',1,1,'national')")
     aid = eng.db.query("SELECT id FROM articles WHERE guid='g1'")[0]["id"]
 
-    async def fake_read(url):
-        return reader.extract(SAMPLE, url)
+    async def fake_read(url, title=None):
+        return reader.extract(SAMPLE, url, title)
     monkeypatch.setattr(reader, "read", fake_read)
     r = client.get(f"/api/articles/{aid}/read").json()
     assert r["article"]["id"] == aid and r["blocks"][0]["t"] == "p"   # headline repeated by the page is dropped
+
+
+def test_reader_drops_page_furniture():
+    from counterpoint.reader import extract
+    junk = """<html><body><form><p>Civilité</p><p>Madame Monsieur</p><p>Adresse e-mail</p><p>Mot de passe</p></form>
+    <p>En cliquant sur « J’accepte », les cookies et technologies similaires seront déposés.</p>
+    <article><h1>Séisme au large du Japon</h1>
+    <p>Un puissant tremblement de terre a frappé vendredi la côte est du Japon, sans faire de victime selon les premiers bilans.</p>
+    <p>Lire dans l'application Ajoutez-nous à vos favoris</p>
+    <p>Le séisme de magnitude 7,2 s'est produit à une profondeur de cinquante kilomètres, selon l'agence météorologique.</p>
+    <p>Les autorités ont levé l'alerte au tsunami en fin de matinée, après plusieurs heures de surveillance des côtes.</p>
+    </article></body></html>"""
+    r = extract(junk, "https://example.org/b", "Séisme au large du Japon")
+    texts = " ".join(b.get("text", "") for b in r["blocks"])
+    assert texts.startswith("Un puissant tremblement")
+    for bad in ("Civilité", "Mot de passe", "cookies", "Ajoutez-nous"):
+        assert bad not in texts
 
 
 def test_google_news_links_are_not_read():

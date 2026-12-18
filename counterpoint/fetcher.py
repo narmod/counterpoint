@@ -100,7 +100,7 @@ async def fetch_feed(client: httpx.AsyncClient, url: str, etag: str | None = Non
         return {"url": url, "not_modified": True}
     if r.status_code >= 400:
         return {"url": url, "error": f"HTTP {r.status_code}"}
-    meta, items = parse_feed(r.content, str(r.url))
+    meta, items = await asyncio.to_thread(parse_feed, r.content, str(r.url))
     if meta["bozo"]:
         return {"url": url, "error": "not a valid RSS/Atom feed"}
     return {"url": url, "items": items, "meta": meta,

@@ -735,7 +735,7 @@
   ownership_name: "Les Échos"
   funding: {model: mixed}
   feeds:
-    - {url: https://syndication.lesechos.fr/rss/rss_une.xml, theme: economy}
+    - {url: "https://news.google.com/rss/search?q=site:lesechos.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr", theme: economy}
 
 - id: lopinion
   name: "L'Opinion"
@@ -777,7 +777,7 @@
   ownership_name: "L’Obs"
   funding: {model: mixed}
   feeds:
-    - {url: https://www.nouvelobs.com/rss.xml}
+    - {url: "https://news.google.com/rss/search?q=site:nouvelobs.com+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: huffpost
   name: Le HuffPost
@@ -936,20 +936,18 @@
     - {url: https://tribunedelyon.fr/feed/}
 
 - id: mediacites
-  name: Mediacités Lyon
-  site: https://www.mediacites.fr/lyon/
+  name: Mediacités
+  site: https://www.mediacites.fr
   country: FR
   lang: fr
   camp: independent
-  scope: regional
-  region: "84"
-  dept: "69"
+  scope: national
   paywall: full
   default: true
   ownership: {independent: true}
   funding: {model: reader_funded}
   feeds:
-    - {url: https://www.mediacites.fr/lyon/feed/}
+    - {url: https://www.mediacites.fr/feed/}
 
 - id: asi
   name: Arrêt sur images
@@ -1005,7 +1003,7 @@
   ownership: {independent: true}
   funding: {model: reader_funded}
   feeds:
-    - {url: https://lesjours.fr/rss.xml}
+    - {url: "https://news.google.com/rss/search?q=site:lesjours.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: streetpress
   name: StreetPress
@@ -1087,7 +1085,7 @@
   default: true
   funding: {model: ad_funded}
   feeds:
-    - {url: https://atlantico.fr/rss}
+    - {url: https://rss.atlantico.fr/}
 
 - id: contrepoints
   name: Contrepoints
@@ -1235,7 +1233,7 @@
   default: false
   funding: {model: mixed}
   feeds:
-    - {url: https://www.lesoir.be/rss2/2/cible_principale}
+    - {url: "https://news.google.com/rss/search?q=site:lesoir.be+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: radiocanada
   name: Radio-Canada
@@ -1261,7 +1259,7 @@
   default: true
   funding: {model: public_service}
   feeds:
-    - {url: https://rss.dw.com/rdf/rss-fr-all}
+    - {url: "https://news.google.com/rss/search?q=site:dw.com/fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: euronews
   name: Euronews
@@ -1319,16 +1317,16 @@
 
 - id: mee
   name: Middle East Eye
-  site: https://www.middleeasteye.net/fr
+  site: https://www.middleeasteye.net
   country: GB
-  lang: fr
+  lang: en
   camp: independent
   scope: international
   paywall: none
   default: false
   funding: {model: unknown}
   feeds:
-    - {url: "https://news.google.com/rss/search?q=site:middleeasteye.net/fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+    - {url: https://www.middleeasteye.net/rss}
 
 - id: politico
   name: Politico Europe

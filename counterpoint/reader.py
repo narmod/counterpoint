@@ -21,7 +21,15 @@ BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like G
 PAYWALL_HINTS = ("réservé aux abonnés", "reserve aux abonnes", "article réservé", "abonnez-vous pour lire",
                  "pour lire la suite", "lire la suite de l'article", "subscribe to continue", "subscribers only",
                  "this article is for subscribers", "déjà abonné", "il vous reste", "la suite est réservée")
+VERSION = 2       # bump when extraction changes, so cached texts are redone
 SHORT_TEXT = 900   # characters: below this, the article is probably cut by a paywall
+# Bits of pages that are not the article: consent banners, sign-up forms, app prompts, newsletters.
+JUNK = ("cookie", "javascript", "j'accepte", "j’accepte", "newsletter", "responsable de traitement",
+        "responsable du traitement", "ce contenu est bloqué", "lire dans l'application", "ajoutez-nous",
+        "données personnelles", "mot de passe", "adresse e-mail", "adresse email", "je souhaite recevoir",
+        "consentement", "traceurs", "technologies similaires", "abonnez-vous à notre", "s'inscrire à la",
+        "accept all", "we use cookies", "sign up for", "privacy policy", "politique de confidentialité",
+        "téléchargez l'application", "partager sur", "share this", "publicité")
 
 
 class Unsupported(Exception):
@@ -76,14 +84,51 @@ def _blocks(xml: str, base_url: str) -> list[dict]:
     return clean
 
 
-def extract(html: str, url: str) -> dict:
+def _fold(text: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in t if c.isalnum() or c == " ").strip()
+
+
+def _clean(blocks: list[dict], title: str | None) -> list[dict]:
+    # 1. everything before the headline is page furniture (menus, forms, banners)
+    if title:
+        ft = _fold(title)[:60]
+        for i, b in enumerate(blocks[:15]):
+            if b["t"] in ("h", "p") and ft and _fold(b.get("text", ""))[:60] == ft:
+                blocks = blocks[i + 1:]
+                break
+    out = []
+    for b in blocks:
+        text = b.get("text", "")
+        low = text.lower()
+        if b["t"] != "img" and any(j in low for j in JUNK) and len(text) < 600:
+            continue
+        # form labels and buttons: two or three words without a sentence ending
+        if b["t"] in ("p", "li") and len(text.split()) <= 3 and not text.rstrip().endswith((".", "!", "?", "»", '"')):
+            continue
+        out.append(b)
+    return out
+
+
+def _run(html: str, url: str, recall: bool) -> str | None:
+    import trafilatura
+    return trafilatura.extract(html, url=url, output_format="xml", include_images=True, include_formatting=True,
+                               include_links=False, include_tables=False, include_comments=False,
+                               favor_recall=recall, favor_precision=not recall, with_metadata=True)
+
+
+def extract(html: str, url: str, title: str | None = None) -> dict:
     import trafilatura
 
-    xml = trafilatura.extract(html, url=url, output_format="xml", include_images=True, include_formatting=True,
-                              include_links=False, include_tables=False, include_comments=False,
-                              favor_recall=True, with_metadata=True)
     meta = trafilatura.extract_metadata(html, default_url=url)
-    blocks = _blocks(xml, url) if xml else []
+    title = title or getattr(meta, "title", None)
+    blocks = []
+    for recall in (False, True):   # precise first; if that finds almost nothing, try harder
+        xml = _run(html, url, recall)
+        blocks = _clean(_blocks(xml, url), title) if xml else []
+        if sum(len(b.get("text", "")) for b in blocks) >= 400:
+            break
     text = " ".join(b["text"] for b in blocks if "text" in b)
     lower = html.lower()
     hinted = any(h in lower for h in PAYWALL_HINTS)
@@ -99,11 +144,12 @@ def extract(html: str, url: str) -> dict:
         # the page itself says the rest is for subscribers
         "partial": bool(blocks) and hinted and len(text) < 4 * SHORT_TEXT,
         "chars": len(text),
+        "v": VERSION,
         "empty": not blocks,
     }
 
 
-async def read(url: str) -> dict:
+async def read(url: str, title: str | None = None) -> dict:
     host = urlparse(url).netloc
     if host.endswith("news.google.com"):
         # Google News links only redirect with JavaScript: open them on the site.
@@ -117,4 +163,4 @@ async def read(url: str) -> dict:
         return {"url": url, "error": f"HTTP {r.status_code}", "blocks": [], "empty": True}
     if "html" not in r.headers.get("content-type", "html"):
         raise Unsupported(r.headers.get("content-type"))
-    return await asyncio.to_thread(extract, r.text, str(r.url))
+    return await asyncio.to_thread(extract, r.text, str(r.url), title)

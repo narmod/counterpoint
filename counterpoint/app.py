@@ -179,11 +179,10 @@ async def read_article(article_id: int):
         raise HTTPException(404)
     art = (engine._post_filter(rows, None, None) or rows)[0]
     cached = engine.db.query("SELECT fetched, data FROM article_text WHERE article_id=?", (article_id,))
-    if cached and time.time() - cached[0]["fetched"] < 6 * 3600:
-        data = json.loads(cached[0]["data"])
-    else:
+    data = json.loads(cached[0]["data"]) if cached else None
+    if not (data and data.get("v") == reader.VERSION and time.time() - cached[0]["fetched"] < 6 * 3600):
         try:
-            data = await reader.read(art["url"])
+            data = await reader.read(art["url"], art["title"])
         except reader.Unsupported:
             data = {"unsupported": True, "blocks": [], "empty": True}
         except Exception as exc:   # network error, odd page: the reader falls back to the link
@@ -194,7 +193,8 @@ async def read_article(article_id: int):
                               (article_id, time.time(), json.dumps(data, ensure_ascii=False)))
     blocks = data.get("blocks") or []
     src = engine.source_map().get(art["source_id"], {})
-    if blocks and src.get("paywall") in ("partial", "full") and data.get("chars", 0) < reader.SHORT_TEXT:
+    if blocks and (src.get("paywall") == "full" or
+                   (src.get("paywall") == "partial" and data.get("chars", 0) < reader.SHORT_TEXT)):
         data["partial"] = True   # paywalled outlet and very little text: the rest is behind the paywall
     # the page's own headline is shown by the app already
     if blocks and blocks[0].get("t") == "h" and fold(blocks[0]["text"]) == fold(art["title"]):
