@@ -1,0 +1,30 @@
+# Counterpoint over HTTPS with Tailscale, as a separate Container Station application (e.g. "tailscale-counterpoint").
+#
+# Gives https://counterpoint.<your-tailnet>.ts.net with a real certificate, reachable from your own devices
+# signed in to the same Tailscale account, at home and away. Nothing is opened on the router, and only
+# Counterpoint is published: the NAS itself is not exposed.
+#
+# Before: in the Tailscale admin console › DNS, enable MagicDNS and HTTPS Certificates.
+# First start: the container log shows "To authenticate, visit: https://login.tailscale.com/a/…": open it once.
+# Change UPSTREAM if Counterpoint is not at 192.168.3.91:8780.
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale-counterpoint
+    hostname: counterpoint
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: counterpoint
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /var/lib/tailscale/serve.json
+      UPSTREAM: http://192.168.3.91:8780
+    volumes:
+      - /share/Container/tailscale-counterpoint:/var/lib/tailscale
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf '{"TCP":{"443":{"HTTPS":true}},"Web":{"$${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"%s"}}}}}'
+        "$$UPSTREAM" > /var/lib/tailscale/serve.json
+        && exec /usr/local/bin/containerboot
