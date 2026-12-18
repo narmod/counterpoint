@@ -18,7 +18,7 @@ export function t(key, vars = {}) {
   for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
   return s;
 }
-async function api(path, opts = {}) {
+export async function api(path, opts = {}) {
   const res = await fetch(API + path, {
     headers: { "Content-Type": "application/json" }, ...opts,
     body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
@@ -85,7 +85,7 @@ function articleLink(a, text) {
   if (readerOn() && a.id && !/news\.google\.com/.test(a.url || "")) return `<a href="#/read/${a.id}">${text}</a>`;
   return `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${text}</a>`;
 }
-function scoreBadge(src) {
+export function scoreBadge(src) {
   const ind = src?.independence;
   if (!ind) return "";
   const cls = ind.score >= 65 ? "s-high" : ind.score >= 40 ? "s-mid" : "s-low";
@@ -223,44 +223,70 @@ async function viewLatest(el) {
   await load(true);
 }
 
-async function viewRead(el, id) {
-  const r = await api(`articles/${id}/read`);
-  const a = r.article;
-  const src = state.sourceMap[a.source_id] || { name: a.source_name || "" };
+// Text of an article as plain blocks. With translations ("tr"), shows them unless the original is asked.
+export function readerBlocks(blocks, original = false) {
+  const txt = (b) => esc(!original && b.tr ? b.tr : b.text);
+  return (blocks || []).map((b) => {
+    if (b.t === "h") return `<h2>${txt(b)}</h2>`;
+    if (b.t === "quote") return `<blockquote>${txt(b)}</blockquote>`;
+    if (b.t === "li") return `<p class="li">${txt(b)}</p>`;
+    if (b.t === "img") return `<figure><img src="${safeUrl(b.src)}" alt="${esc(b.alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${b.alt ? `<figcaption>${esc(b.alt)}</figcaption>` : ""}</figure>`;
+    return `<p>${txt(b)}</p>`;
+  }).join("");
+}
+// Shared by the article reader and the investigation reader.
+// a: {url, title, published, camp, source_name, image}; r: answer of the read API; extra: buttons HTML.
+export function renderReader(el, a, r, { src = null, extra = "" } = {}) {
   const site = (() => { try { return new URL(a.url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
   const words = r.words || 0;
   const minutes = Math.max(1, Math.round(words / 230));
   const date = r.date ? (() => { try { return new Intl.DateTimeFormat(state.lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(r.date)); } catch { return r.date; } })() : "";
-  const block = (b) => {
-    if (b.t === "h") return `<h2>${esc(b.text)}</h2>`;
-    if (b.t === "quote") return `<blockquote>${esc(b.text)}</blockquote>`;
-    if (b.t === "li") return `<p class="li">${esc(b.text)}</p>`;
-    if (b.t === "img") return `<figure><img src="${safeUrl(b.src)}" alt="${esc(b.alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${b.alt ? `<figcaption>${esc(b.alt)}</figcaption>` : ""}</figure>`;
-    return `<p>${esc(b.text)}</p>`;
-  };
   const hasImg = (r.blocks || []).some((b) => b.t === "img");
   const lead = !hasImg && (r.image || a.image) ? `<figure class="lead-img"><img src="${safeUrl(r.image || a.image)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></figure>` : "";
   const open = `<a class="btn ghost" href="${safeUrl(a.url)}" target="_blank" rel="noopener">${esc(t("reader.open", { site }))} ↗</a>`;
-  let body;
-  if (r.empty) {
-    body = `<div class="reader-note">${esc(t(r.unsupported ? "reader.unsupported" : "reader.failed"))}</div>
-      ${a.summary ? `<p class="standfirst">${esc(a.summary)}</p>` : ""}`;
-  } else {
-    body = (r.blocks || []).map(block).join("") +
-      (r.partial ? `<div class="reader-note">${esc(t("reader.partial"))}</div>` : "");
-  }
+  let original = false;
+  const titleTr = r.title_tr || a.title_tr;
+  const body = () => r.empty
+    ? `<div class="reader-note">${esc(t(r.unsupported ? "reader.unsupported" : "reader.failed"))}</div>
+      ${a.summary ? `<p class="standfirst">${esc(a.summary)}</p>` : ""}`
+    : readerBlocks(r.blocks, original) + (r.partial ? `<div class="reader-note">${esc(t("reader.partial"))}</div>` : "");
+  const trBar = r.translated || titleTr
+    ? `<div class="tr-bar"><span>🌐 ${esc(t("reader.translated"))}</span><button class="linkish" id="tr-toggle">${esc(t("reader.original"))}</button></div>`
+    : r.translate_error ? `<div class="tr-bar"><span>🌐 ${esc(t("reader.translate.failed"))}</span></div>` : "";
   el.innerHTML = `<article class="reader">
     <a class="back" href="javascript:history.back()">← ${esc(t("topic.back"))}</a>
-    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}<span class="meta">${ago(a.published)}</span></div>
-    <h1>${esc(a.title)}</h1>
+    <div class="src"><span class="camp-dot ${esc(a.camp || a.group)}"></span><b>${esc(src?.name || a.source_name || site)}</b>${scoreBadge(src)}<span class="meta">${ago(a.published)}</span></div>
+    <h1 id="r-title">${esc(titleTr || a.title)}</h1>
+    ${titleTr ? `<p class="meta orig-title" id="r-orig">${esc(a.title)}</p>` : ""}
     <div class="meta">${[r.author, date, words && !r.empty ? t("reader.minutes", { n: minutes }) : ""].filter(Boolean).map(esc).join(" · ")}</div>
+    ${trBar}
     ${lead}
-    <div class="reader-body">${body}</div>
-    <div class="reader-foot">${open}
-      ${a.topic_id ? `<a class="btn" href="#/topic/${a.topic_id}">${esc(t("reader.compare"))}</a>` : ""}
-      <button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}" title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button></div>
+    <div class="reader-body" id="r-body">${body()}</div>
+    <div class="reader-foot">${open}${extra}</div>
     <p class="meta reader-credit">${esc(t("reader.credit", { site }))}</p>
   </article>`;
+  const tg = $("#tr-toggle", el);
+  if (tg) tg.onclick = () => {
+    original = !original;
+    tg.textContent = t(original ? "reader.translation" : "reader.original");
+    $("#r-body", el).innerHTML = body();
+    if (titleTr) $("#r-title", el).textContent = original ? a.title : titleTr;
+  };
+}
+const translateOn = () => localStorage.getItem("cp.translate") !== "0";
+
+async function viewRead(el, id) {
+  const first = await api(`articles/${id}/read`);
+  const a = first.article;
+  const src = state.sourceMap[a.source_id] || { name: a.source_name || "" };
+  const lang = a.lang || src.lang;
+  const extra = `${a.topic_id ? `<a class="btn" href="#/topic/${a.topic_id}">${esc(t("reader.compare"))}</a>` : ""}
+      <button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}" title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button>`;
+  renderReader(el, a, first, { src, extra });
+  if (translateOn() && lang && lang !== state.lang && !first.empty) {
+    const r = await api(`articles/${id}/read?translate=${state.lang}`).catch(() => null);
+    if (r && location.hash === `#/read/${id}`) renderReader(el, a, r, { src, extra });
+  }
 }
 
 async function viewSaved(el) {
@@ -338,6 +364,7 @@ async function viewSettings(el) {
       <input type="range" name="radius_km" min="5" max="100" step="5" value="${s.radius_km}"></label>
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="show_paywalled" ${s.show_paywalled ? "checked" : ""}> ${esc(t("settings.paywalled"))}</label>
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="reader" ${readerOn() ? "checked" : ""}> ${esc(t("settings.reader"))}</label>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="translate" ${translateOn() ? "checked" : ""}> ${esc(t("settings.translate"))}</label>
     <label>${esc(t("settings.excluded"))}<textarea name="excluded">${esc((s.excluded_words || []).join("\n"))}</textarea>
       <span class="help">${esc(t("settings.excluded.help"))}</span></label>
     <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>`;
@@ -367,6 +394,7 @@ async function viewSettings(el) {
       excluded_words: form.excluded.value.split("\n").map((x) => x.trim()).filter(Boolean) } });
     localStorage.setItem("cp.lang", form.language.value);
     localStorage.setItem("cp.reader", form.reader.checked ? "1" : "0");
+    localStorage.setItem("cp.translate", form.translate.checked ? "1" : "0");
     if (form.language.value !== state.lang) await loadLang(form.language.value);
     renderFilters(); toast(t("settings.saved")); viewSettings(el);
   });
@@ -432,6 +460,7 @@ async function route() {
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   document.body.classList.toggle("is-admin", name === "admin");
   $("#filters").classList.toggle("hidden", !["today", "latest"].includes(name));
+  document.body.classList.toggle("is-wide", name === "investigate");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
   const view = $("#view");
@@ -444,6 +473,7 @@ async function route() {
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
+    else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
     else await viewToday(view);
   } catch (err) {
     view.innerHTML = `<p class="empty">${esc(err.message)}</p>`;

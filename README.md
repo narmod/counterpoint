@@ -42,6 +42,23 @@ modified, and "Back to the original entry" undoes an edit.
 Set `COUNTERPOINT_ADMIN_PASSWORD` to protect it. Without it, anyone who can reach the app can open the
 admin page, which is fine on a home network but not on the internet.
 
+### Investigation mode
+
+**Investigate** (`#/investigate`) searches one subject as widely as possible, for a period you choose:
+the articles already collected, Google News (home edition and foreign editions, with the keywords
+translated into each language), [GDELT](https://www.gdeltproject.org/) (world press in 65 languages,
+last 3 months) and Wikipedia for background. Results are deduplicated, foreign headlines translated,
+grouped into events, and shown as a timeline, mainstream / independent / foreign columns, outlets,
+countries and the names most often quoted. Each investigation is kept as a case file (export to
+Markdown or CSV). No AI.
+
+### Translation
+
+Foreign headlines and articles are translated into the interface language. The engine is chosen in
+**Admin > Translation**: LibreTranslate (default, open source, the `libretranslate` service of
+`docker-compose.yml`), DeepL or Microsoft Translator (your own API key), Google Translate (no key,
+unofficial) or none. Translations are cached in the database.
+
 ### Without Docker
 
 ```bash

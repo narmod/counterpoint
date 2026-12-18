@@ -90,7 +90,7 @@ def test_read_endpoint(monkeypatch):
                    " VALUES('lemonde','f','g1','https://example.org/a','Budget voté','résumé',1,1,'national')")
     aid = eng.db.query("SELECT id FROM articles WHERE guid='g1'")[0]["id"]
 
-    async def fake_read(url, title=None):
+    async def fake_read(url, title=None, public_only=False):
         return reader.extract(SAMPLE, url, title)
     monkeypatch.setattr(reader, "read", fake_read)
     r = client.get(f"/api/articles/{aid}/read").json()

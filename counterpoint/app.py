@@ -21,6 +21,8 @@ from .core import DEFAULT_SETTINGS, Engine
 from .scoring import default_params
 from .fetcher import discover
 from . import reader
+from .investigate import Investigations
+from .translate import ENGINES as TRANSLATE_ENGINES, Translator
 from .geo import distance_km
 from .text import fold
 
@@ -32,6 +34,8 @@ STATIC = Path(__file__).parent / "static"
 I18N = Path(__file__).parent / "i18n"
 
 engine = Engine(DATA_DIR)
+translator = Translator(engine.db, lambda: engine.settings)
+investigations = Investigations(engine, translator)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
 USER_SETTINGS = ("language", "home", "radius_km", "excluded_words", "show_paywalled")
 ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
@@ -68,7 +72,8 @@ app = FastAPI(title="Counterpoint", version=__version__, lifespan=lifespan)
 # -- reference --------------------------------------------------------------------------
 @app.get("/api/status")
 def status():
-    return {"version": __version__, **engine.status()}
+    return {"version": __version__, **engine.status(),
+            "translator": translator.config["engine"], "translator_error": translator.last_error}
 
 
 @app.get("/api/i18n/{lang}")
@@ -171,8 +176,42 @@ def articles(zone: str | None = None, theme: str | None = None, source: str | No
                            limit=min(limit, 200), offset=offset)
 
 
+async def _read(url: str, title: str | None, public_only: bool) -> dict:
+    try:
+        return await reader.read(url, title, public_only=public_only)
+    except reader.Unsupported:
+        return {"unsupported": True, "blocks": [], "empty": True}
+    except reader.Blocked:
+        raise HTTPException(400, "only public web pages can be opened")
+    except Exception as exc:   # network error, odd page: the reader falls back to the link
+        log.info("reader failed for %s: %s", url, exc)
+        return {"error": type(exc).__name__, "blocks": [], "empty": True}
+
+
+async def _translate_blocks(data: dict, target: str | None, source: str | None) -> dict:
+    """Adds "tr" (translation) to each text block, and title_tr, when the text is in another language."""
+    if not target or not translator.enabled or (source and source.split("-")[0] == target):
+        return data
+    blocks = data.get("blocks") or []
+    idx = [i for i, b in enumerate(blocks) if b.get("t") != "img" and b.get("text")]
+    texts = [blocks[i]["text"] for i in idx]
+    title = (data.get("article") or {}).get("title") or data.get("title")
+    res = await translator.translate(texts + ([title] if title else []), target, source)
+    if title:
+        data["title_tr"] = res.pop()
+    blocks = [dict(b) for b in blocks]
+    for i, tr in zip(idx, res):
+        if tr:
+            blocks[i]["tr"] = tr
+    data["blocks"] = blocks
+    data["translated"] = any(b.get("tr") for b in blocks) or bool(data.get("title_tr"))
+    if translator.last_error and not data["translated"]:
+        data["translate_error"] = translator.last_error
+    return data
+
+
 @app.get("/api/articles/{article_id}/read")
-async def read_article(article_id: int):
+async def read_article(article_id: int, translate: str | None = None):
     """The article's text, extracted from its page (only what the site shows publicly)."""
     rows = engine.db.query("SELECT * FROM articles WHERE id=?", (article_id,))
     if not rows:
@@ -181,13 +220,7 @@ async def read_article(article_id: int):
     cached = engine.db.query("SELECT fetched, data FROM article_text WHERE article_id=?", (article_id,))
     data = json.loads(cached[0]["data"]) if cached else None
     if not (data and data.get("v") == reader.VERSION and time.time() - cached[0]["fetched"] < 6 * 3600):
-        try:
-            data = await reader.read(art["url"], art["title"])
-        except reader.Unsupported:
-            data = {"unsupported": True, "blocks": [], "empty": True}
-        except Exception as exc:   # network error, odd page: the reader falls back to the link
-            log.info("reader failed for %s: %s", art["url"], exc)
-            data = {"error": type(exc).__name__, "blocks": [], "empty": True}
+        data = await _read(art["url"], art["title"], public_only=False)
         if data.get("blocks"):
             engine.db.execute("INSERT OR REPLACE INTO article_text(article_id, fetched, data) VALUES(?,?,?)",
                               (article_id, time.time(), json.dumps(data, ensure_ascii=False)))
@@ -199,7 +232,70 @@ async def read_article(article_id: int):
     # the page's own headline is shown by the app already
     if blocks and blocks[0].get("t") == "h" and fold(blocks[0]["text"]) == fold(art["title"]):
         blocks = blocks[1:]
-    return {**data, "blocks": blocks, "article": art}
+    out = {**data, "blocks": blocks, "article": art}
+    if translate:
+        out = await _translate_blocks(out, translate[:5], art.get("lang") or src.get("lang"))
+    return out
+
+
+_url_cache: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/api/read")
+async def read_url(url: str, title: str | None = None, lang: str | None = None, translate: str | None = None):
+    """Reader for an address found by an investigation (not in our database). Public pages only."""
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "http(s) address required")
+    hit = _url_cache.get(url)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        data = dict(hit[1])
+    else:
+        data = await _read(url, title, public_only=True)
+        if data.get("blocks"):
+            if len(_url_cache) > 300:
+                _url_cache.clear()
+            _url_cache[url] = (time.time(), data)
+    blocks = data.get("blocks") or []
+    if blocks and title and blocks[0].get("t") == "h" and fold(blocks[0]["text"]) == fold(title):
+        blocks = blocks[1:]
+    out = {**data, "blocks": blocks}
+    if translate:
+        out = await _translate_blocks(out, translate[:5], lang)
+    return out
+
+
+# -- investigations -----------------------------------------------------------------------
+@app.post("/api/investigations")
+async def start_investigation(body: dict = Body(...)):
+    try:
+        return {"id": investigations.start(body)}
+    except ValueError as exc:
+        _bad(exc)
+
+
+@app.get("/api/investigations")
+def list_investigations():
+    return investigations.list()
+
+
+@app.get("/api/investigations/{inv_id}")
+def get_investigation(inv_id: int):
+    inv = investigations.get(inv_id)
+    if not inv:
+        raise HTTPException(404)
+    return inv
+
+
+@app.put("/api/investigations/{inv_id}")
+def rename_investigation(inv_id: int, body: dict = Body(...)):
+    investigations.rename(inv_id, body.get("name") or "")
+    return {"ok": True}
+
+
+@app.delete("/api/investigations/{inv_id}")
+def delete_investigation(inv_id: int):
+    investigations.delete(inv_id)
+    return {"ok": True}
 
 
 @app.get("/api/topics")
@@ -335,6 +431,34 @@ def admin_put_settings(body: dict = Body(...)):
     engine.update_settings(patch)
     engine.rebuild_topics()
     return admin_settings()
+
+
+@app.get("/api/admin/translator", dependencies=[Depends(admin_auth)])
+def admin_translator():
+    cfg = translator.config
+    return {**cfg, "key": "", "has_key": bool(cfg.get("key")), "engines": TRANSLATE_ENGINES,
+            "last_error": translator.last_error}
+
+
+@app.put("/api/admin/translator", dependencies=[Depends(admin_auth)])
+def admin_put_translator(body: dict = Body(...)):
+    cfg = translator.config
+    if body.get("engine") in TRANSLATE_ENGINES:
+        cfg["engine"] = body["engine"]
+    for k in ("url", "region"):
+        if k in body:
+            cfg[k] = str(body[k] or "").strip()[:300]
+    if body.get("key"):              # an empty key field means "keep the current key"
+        cfg["key"] = str(body["key"]).strip()[:300]
+    if body.get("clear_key"):
+        cfg["key"] = ""
+    engine.update_settings({"translator": cfg})
+    return admin_translator()
+
+
+@app.post("/api/admin/translator/check", dependencies=[Depends(admin_auth)])
+async def admin_check_translator():
+    return await translator.check()
 
 
 @app.post("/api/admin/rebuild", dependencies=[Depends(admin_auth)])

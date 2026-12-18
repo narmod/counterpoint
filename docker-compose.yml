@@ -16,3 +16,20 @@ services:
       - TZ=Europe/Paris
       # Uncomment to protect the admin page with a password:
       # - COUNTERPOINT_ADMIN_PASSWORD=choose-a-password
+
+  # Translation of the foreign press (open source, runs here: nothing leaves home).
+  # The first start downloads the language models (about 2-3 GB, 10-30 minutes), then they stay in the folder.
+  # Not needed? Delete this block and choose another engine (or none) in Admin > Translation.
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: counterpoint-translate
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      - HOME=/home/libretranslate
+      - LT_LOAD_ONLY=en,fr,de,es,it,pt,nl,pl,ru,uk,ar,tr,zh,ja
+      - LT_UPDATE_MODELS=true
+      - LT_DISABLE_WEB_UI=true
+    volumes:
+      - /share/Container/counterpoint/libretranslate:/home/libretranslate/.local
+    mem_limit: 3g

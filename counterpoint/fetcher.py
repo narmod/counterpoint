@@ -79,6 +79,8 @@ def parse_feed(content: bytes, feed_url: str, max_summary: int = 600) -> tuple[d
             "author": clean_html(e.get("author")) or None,
             "published": min(published, now),
             "source_name": outlet,
+            # Google News also says where the article comes from (<source url="https://outlet">)
+            "source_url": (e.get("source") or {}).get("href") if google else None,
         })
     meta = {"title": clean_html(parsed.feed.get("title")), "lang": (parsed.feed.get("language") or "")[:2] or None,
             "bozo": bool(parsed.bozo and not parsed.entries)}

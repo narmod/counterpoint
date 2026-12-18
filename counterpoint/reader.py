@@ -9,7 +9,9 @@ never as HTML, so nothing from the page can run inside the app.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
+import socket
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -149,15 +151,36 @@ def extract(html: str, url: str, title: str | None = None) -> dict:
     }
 
 
-async def read(url: str, title: str | None = None) -> dict:
+class Blocked(Exception):
+    """Address on the home network: the reader only opens public web pages."""
+
+
+async def _check_public(request: httpx.Request) -> None:
+    host = request.url.host
+    if request.url.scheme not in ("http", "https") or not host:
+        raise Blocked(str(request.url))
+    try:
+        infos = await asyncio.to_thread(socket.getaddrinfo, host, None)
+    except socket.gaierror as exc:
+        raise httpx.ConnectError(str(exc), request=request)
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global:
+            raise Blocked(host)
+
+
+async def read(url: str, title: str | None = None, public_only: bool = False) -> dict:
+    """public_only: for any address typed or found by a search (not from our own feeds), refuse
+    private and local addresses, also after redirects, so the reader cannot be used to probe the home network."""
     host = urlparse(url).netloc
     if host.endswith("news.google.com"):
         # Google News links only redirect with JavaScript: open them on the site.
         raise Unsupported("google news link")
     headers = {"User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml",
                "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8"}
+    hooks = {"request": [_check_public]} if public_only else {}
     async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0), follow_redirects=True,
-                                 headers=headers) as client:
+                                 headers=headers, event_hooks=hooks) as client:
         r = await client.get(url)
     if r.status_code >= 400:
         return {"url": url, "error": f"HTTP {r.status_code}", "blocks": [], "empty": True}

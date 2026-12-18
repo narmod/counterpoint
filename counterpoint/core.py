@@ -36,6 +36,7 @@ DEFAULT_SETTINGS = {
     "event_threshold": clustering.EVENT_THRESHOLD,
     "min_sources": 2,            # a topic needs at least this many different outlets
     "scoring": {},               # overrides of the independence scale (see scoring.default_params)
+    "translator": {},            # {"engine", "url", "key", "region"}, see translate.py
 }
 
 # Fields of a source the admin page can change.
@@ -253,7 +254,10 @@ class Engine:
         return {r["source_id"]: r["n"] for r in rows}
 
     def export_config(self) -> dict:
-        return {"counterpoint_config": 1, "settings": self.settings,
+        settings = dict(self.settings)
+        if settings.get("translator"):   # never put a key in a file that may be shared
+            settings["translator"] = {**settings["translator"], "key": ""}
+        return {"counterpoint_config": 1, "settings": settings,
                 "source_prefs": self.db.get("source_prefs") or {},
                 "source_overrides": self.db.get("source_overrides") or {},
                 "custom_sources": self.db.get("custom_sources") or []}
@@ -262,6 +266,9 @@ class Engine:
         if cfg.get("counterpoint_config") != 1:
             raise ValueError("not a Counterpoint configuration file")
         settings = {k: v for k, v in (cfg.get("settings") or {}).items() if k in DEFAULT_SETTINGS}
+        tr = settings.get("translator")
+        if isinstance(tr, dict) and not tr.get("key"):   # exports carry no key: keep the one in place
+            tr["key"] = (self.settings.get("translator") or {}).get("key", "")
         self.db.put("settings", {**DEFAULT_SETTINGS, **settings})
         for key in ("source_prefs", "source_overrides", "custom_sources"):
             if key in cfg:

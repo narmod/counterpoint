@@ -42,7 +42,7 @@ export async function viewAdmin(el, tab = "sources") {
   if (!auth.ok) return askPassword(el, tab, auth.required);
   el.innerHTML = `<div class="admin">
     <h2 class="section-title">${esc(t("admin.title"))}<small>${esc(t("admin.subtitle"))}</small></h2>
-    <nav class="admin-tabs">${["sources", "settings", "scale", "backup"].map((k) =>
+    <nav class="admin-tabs">${["sources", "settings", "scale", "translator", "backup"].map((k) =>
       `<a href="#/admin/${k}" class="${k === tab ? "active" : ""}">${esc(t("admin.tab." + k))}</a>`).join("")}</nav>
     <div id="admin-body">${'<div class="skeleton"></div>'}</div></div>`;
   const body = $("#admin-body");
@@ -50,6 +50,7 @@ export async function viewAdmin(el, tab = "sources") {
     if (tab === "settings") await tabSettings(body);
     else if (tab === "scale") await tabScale(body);
     else if (tab === "backup") tabBackup(body);
+    else if (tab === "translator") await tabTranslator(body);
     else await tabSources(body);
   } catch (err) {
     body.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
@@ -339,4 +340,40 @@ function tabBackup(body) {
       await loadSources(); toast(t("admin.backup.done"));
     } catch (err) { toast(err.message); }
   });
+}
+
+// ---------------------------------------------------------------- translation engine
+async function tabTranslator(body) {
+  const c = await aapi("translator");
+  body.innerHTML = `<form class="form" id="trf">
+    <div><h4>${esc(t("admin.tr.title"))}</h4><p class="meta">${esc(t("admin.tr.help"))}</p></div>
+    ${field(t("admin.tr.engine"), `<select name="engine">${c.engines.map((e) => opt(e, c.engine, t("admin.tr.e." + e))).join("")}</select>`)}
+    <div data-for="libretranslate">${field(t("admin.tr.url"), input("url", c.url, "url"))}</div>
+    <div data-for="libretranslate deepl microsoft">${field(t("admin.tr.key"), input("key", "", "password", 'autocomplete="off"'),
+      c.has_key ? t("admin.tr.key.keep") : "")}
+      ${c.has_key ? `<label class="check"><input type="checkbox" name="clear_key"> ${esc(t("admin.tr.key.clear"))}</label>` : ""}</div>
+    <div data-for="microsoft">${field(t("admin.tr.region"), input("region", c.region))}</div>
+    ${c.last_error ? `<p class="meta">${esc(t("admin.tr.last_error"))} ${esc(c.last_error)}</p>` : ""}
+    <div class="row"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      <button class="btn ghost" type="button" id="trtest">${esc(t("admin.tr.test"))}</button> <span id="trres" class="meta"></span></div>
+  </form>`;
+  const form = $("#trf");
+  const sync = () => form.querySelectorAll("[data-for]").forEach((d) =>
+    d.classList.toggle("hidden", !d.dataset.for.split(" ").includes(form.engine.value)));
+  form.engine.onchange = sync; sync();
+  const save = async () => aapi("translator", { method: "PUT", body: {
+    engine: form.engine.value, url: form.url.value, region: form.region.value, key: form.key.value,
+    clear_key: form.clear_key?.checked || false } });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await save(); toast(t("admin.tr.saved")); tabTranslator(body); } catch (err) { toast(err.message); }
+  };
+  $("#trtest").onclick = async () => {
+    $("#trres").textContent = "…";
+    try {
+      await save();
+      const r = await aapi("translator/check", { method: "POST" });
+      $("#trres").textContent = r.ok ? t("admin.tr.ok", { s: r.seconds, sample: r.sample }) : "⚠ " + r.error;
+    } catch (err) { $("#trres").textContent = "⚠ " + err.message; }
+  };
 }

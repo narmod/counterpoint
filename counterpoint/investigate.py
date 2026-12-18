@@ -1,0 +1,637 @@
+"""Investigation mode: search one subject as widely as possible, then put the results in order.
+
+Where it searches (all free, no account):
+- the articles Counterpoint already collected from its own sources;
+- Google News, French edition and the editions of foreign countries, with the keywords translated
+  into each country's language (Google returns up to 100 articles per query, so long periods are
+  cut into several windows);
+- GDELT (gdeltproject.org), an open index of the world's online news in 65 languages (last 3 months);
+- Wikipedia, for background on the subject.
+
+Then, without AI: duplicates removed, foreign headlines translated, articles grouped into events
+(same clustering as the front page), a timeline, the outlets and countries that covered it, the names
+most often quoted next to it.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import time
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote_plus, urlparse
+
+import httpx
+
+from . import cluster as clustering
+from .abroad import COUNTRIES, _INDEX as COUNTRY_WORDS
+from .fetcher import USER_AGENT, fetch_feed, make_client, normalise_url
+from .text import fold, proper_nouns, stem, tokens
+
+log = logging.getLogger(__name__)
+
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_DAYS = 90            # GDELT DOC searches the last 3 months
+GDELT_PAUSE = 5.5
+GOOGLE_WINDOWS = 4         # at most this many date windows per Google edition
+DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT"]
+MAX_EDITIONS = 8
+MAX_TRANSLATED = 400       # headlines translated per investigation
+GROUPS = ("mainstream", "independent", "foreign", "other")
+
+GDELT_LANGS = {
+    "english": "en", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "portuguese": "pt",
+    "russian": "ru", "ukrainian": "uk", "arabic": "ar", "hebrew": "he", "persian": "fa", "turkish": "tr",
+    "chinese": "zh", "japanese": "ja", "korean": "ko", "dutch": "nl", "polish": "pl", "greek": "el",
+    "hungarian": "hu", "romanian": "ro", "czech": "cs", "swedish": "sv", "norwegian": "nb", "danish": "da",
+    "finnish": "fi", "bulgarian": "bg", "croatian": "hr", "serbian": "sr", "slovak": "sk", "slovenian": "sl",
+    "hindi": "hi", "indonesian": "id", "malay": "ms", "thai": "th", "vietnamese": "vi", "urdu": "ur",
+    "bengali": "bn", "catalan": "ca", "lithuanian": "lt", "latvian": "lv", "estonian": "et", "albanian": "sq",
+}
+GDELT_COUNTRIES = {
+    "france": "FR", "united states": "US", "united kingdom": "GB", "germany": "DE", "spain": "ES", "italy": "IT",
+    "belgium": "BE", "switzerland": "CH", "canada": "CA", "ukraine": "UA", "russia": "RU", "israel": "IL",
+    "occupied palestinian territory": "PS", "lebanon": "LB", "iran": "IR", "syria": "SY", "turkey": "TR",
+    "china": "CN", "taiwan": "TW", "japan": "JP", "south korea": "KR", "india": "IN", "brazil": "BR",
+    "argentina": "AR", "mexico": "MX", "venezuela": "VE", "algeria": "DZ", "morocco": "MA", "tunisia": "TN",
+    "senegal": "SN", "ivory coast": "CI", "cote d'ivoire": "CI", "mali": "ML", "egypt": "EG",
+    "saudi arabia": "SA", "poland": "PL", "netherlands": "NL", "portugal": "PT", "greece": "GR",
+    "hungary": "HU", "australia": "AU", "south africa": "ZA", "ireland": "IE", "austria": "AT",
+    "sweden": "SE", "norway": "NO", "denmark": "DK", "finland": "FI", "romania": "RO", "czech republic": "CZ",
+    "qatar": "QA", "united arab emirates": "AE", "pakistan": "PK", "nigeria": "NG", "kenya": "KE",
+    "philippines": "PH", "indonesia": "ID", "malaysia": "MY", "singapore": "SG", "new zealand": "NZ",
+    "luxembourg": "LU", "monaco": "MC", "cameroon": "CM", "congo": "CG", "madagascar": "MG", "haiti": "HT",
+    "colombia": "CO", "chile": "CL", "peru": "PE", "cuba": "CU", "serbia": "RS", "croatia": "HR",
+    "bulgaria": "BG", "slovakia": "SK", "georgia": "GE", "armenia": "AM", "azerbaijan": "AZ", "iraq": "IQ",
+    "jordan": "JO", "afghanistan": "AF", "vietnam": "VN", "thailand": "TH", "hong kong": "HK",
+}
+
+
+# -- query --------------------------------------------------------------------------------------
+def _terms(text: str) -> list[str]:
+    """Split keywords, keeping "quoted phrases" together."""
+    out = []
+    for quoted, word in re.findall(r'"([^"]+)"|(\S+)', text or ""):
+        term = (quoted or word).strip(" ,;")
+        if term:
+            out.append(term)
+    return out
+
+
+def clean_params(p: dict, home_country: str = "FR") -> dict:
+    today = datetime.now(timezone.utc).date()
+
+    def day(v, default):
+        try:
+            return datetime.strptime(str(v), "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            return default
+
+    d_to = min(day(p.get("date_to"), today), today)
+    d_from = day(p.get("date_from"), d_to - timedelta(days=30))
+    if d_from > d_to:
+        d_from, d_to = d_to, d_from
+    countries = [c for c in (p.get("countries") or []) if c in COUNTRIES and c != home_country]
+    out = {
+        "all": " ".join(_terms(p.get("all")))[:200],
+        "exact": (p.get("exact") or "").strip().strip('"')[:120],
+        "any": " ".join(_terms(p.get("any")))[:200],
+        "none": " ".join(_terms(p.get("none")))[:200],
+        "date_from": d_from.isoformat(), "date_to": d_to.isoformat(),
+        "local": bool(p.get("local", True)),
+        "google": bool(p.get("google", True)),
+        "foreign": bool(p.get("foreign", True)),
+        "countries": countries,
+        "auto_countries": bool(p.get("auto_countries", True)),
+        "gdelt": bool(p.get("gdelt", True)),
+        "wikipedia": bool(p.get("wikipedia", True)),
+        "translate": bool(p.get("translate", True)),
+        "lang": (p.get("lang") or "fr")[:5],
+        "name": (p.get("name") or "").strip()[:120],
+    }
+    if not (out["all"] or out["exact"] or out["any"]):
+        raise ValueError("keywords required")
+    return out
+
+
+def describe(p: dict) -> str:
+    parts = [p["all"]]
+    if p["exact"]:
+        parts.append(f'"{p["exact"]}"')
+    if p["any"]:
+        parts.append("(" + " | ".join(_terms(p["any"])) + ")")
+    return " ".join(x for x in parts if x)
+
+
+def _quote(term: str) -> str:
+    return f'"{term}"' if " " in term else term
+
+
+def google_query(all_: str, exact: str, any_: str, none: str, d_from: str, d_to: str) -> str:
+    q = [_quote(t) for t in _terms(all_)]
+    if exact:
+        q.append(f'"{exact}"')
+    anys = _terms(any_)
+    if anys:
+        q.append("(" + " OR ".join(_quote(t) for t in anys) + ")")
+    q += [f"-{t}" for t in _terms(none) if " " not in t]
+    # Google's before: is exclusive
+    end = (datetime.strptime(d_to, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+    q += [f"after:{d_from}", f"before:{end}"]
+    return " ".join(q)
+
+
+def gdelt_query(p: dict) -> str | None:
+    """GDELT rejects words shorter than 3 letters and wants OR groups in parentheses."""
+    q = [_quote(t) for t in _terms(p["all"]) if len(t) >= 3]
+    if p["exact"]:
+        q.append(f'"{p["exact"]}"')
+    anys = [t for t in _terms(p["any"]) if len(t) >= 3]
+    if len(anys) == 1:
+        q.append(_quote(anys[0]))
+    elif anys:
+        q.append("(" + " OR ".join(_quote(t) for t in anys) + ")")
+    if not q:
+        return None
+    q += [f"-{t}" for t in _terms(p["none"]) if " " not in t and len(t) >= 3]
+    return " ".join(q)
+
+
+def windows(d_from: str, d_to: str, n: int = GOOGLE_WINDOWS) -> list[tuple[str, str]]:
+    a = datetime.strptime(d_from, "%Y-%m-%d")
+    b = datetime.strptime(d_to, "%Y-%m-%d")
+    days = (b - a).days + 1
+    n = max(1, min(n, days // 7 or 1))
+    step = days / n
+    out = []
+    for i in range(n):
+        s = a + timedelta(days=round(i * step))
+        e = a + timedelta(days=round((i + 1) * step) - 1)
+        out.append((s.strftime("%Y-%m-%d"), min(e, b).strftime("%Y-%m-%d")))
+    return out
+
+
+def detect_countries(p: dict, home_country: str) -> list[str]:
+    found = []
+    for term in _terms(p["all"]) + _terms(p["any"]) + _terms(p["exact"]):
+        for w in term.split():
+            code = COUNTRY_WORDS.get(fold(w.strip(".,;:")))
+            if code and code != home_country and code not in found:
+                found.append(code)
+    return found
+
+
+def matches(text: str, p: dict) -> bool:
+    f = fold(text)
+    if any(fold(t) not in f for t in _terms(p["all"])):
+        return False
+    if p["exact"] and fold(p["exact"]) not in f:
+        return False
+    anys = _terms(p["any"])
+    if anys and not any(fold(t) in f for t in anys):
+        return False
+    return not any(fold(t) in f for t in _terms(p["none"]))
+
+
+def _domain(url: str | None) -> str:
+    host = urlparse(url or "").netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+# -- the run ---------------------------------------------------------------------------------------
+class Investigation:
+    def __init__(self, engine, translator, params: dict):
+        self.engine = engine
+        self.translator = translator
+        self.home_country = "FR"
+        self.p = params
+        self.steps: list[dict] = []
+        self.items: list[dict] = []
+        self.context: dict | None = None
+        self.status = "running"
+        self.started = time.time()
+        self.notes: list[str] = []
+        sources = engine.sources()
+        self.by_domain = {}
+        for s in sources:
+            d = _domain(s.get("site"))
+            if d:
+                self.by_domain.setdefault(d, s)
+        self.smap = {s["id"]: s for s in sources}
+
+    def step(self, key: str, label: str) -> dict:
+        st = {"key": key, "label": label, "status": "running", "count": 0}
+        self.steps.append(st)
+        return st
+
+    def source_for(self, domain: str) -> dict | None:
+        while domain:
+            if domain in self.by_domain:
+                return self.by_domain[domain]
+            if "." not in domain:
+                return None
+            domain = domain.split(".", 1)[1]
+            if domain.count(".") == 0:
+                return self.by_domain.get(domain)
+        return None
+
+    def add(self, item: dict, engine_name: str) -> None:
+        item["engines"] = [engine_name]
+        self.items.append(item)
+
+    # -- engines ------------------------------------------------------------------
+    async def search_local(self) -> None:
+        st = self.step("local", "counterpoint")
+        a = datetime.strptime(self.p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        b = datetime.strptime(self.p["date_to"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
+        terms = _terms(self.p["all"]) + ([self.p["exact"]] if self.p["exact"] else [])
+        sql, params = "SELECT * FROM articles WHERE published >= ? AND published < ?", [a, b]
+        for term in terms[:6]:
+            sql += " AND (title LIKE ? OR summary LIKE ?)"
+            params += [f"%{term}%", f"%{term}%"]
+        rows = await asyncio.to_thread(self.engine.db.query, sql + " ORDER BY published DESC LIMIT 2000", params)
+        n = 0
+        for r in rows:
+            if not matches(r["title"] + " " + (r["summary"] or ""), self.p):
+                continue
+            src = self.smap.get(r["source_id"]) or {}
+            self.add({"url": r["url"], "title": r["title"], "summary": r["summary"] or "", "image": r["image"],
+                      "published": r["published"], "lang": r["lang"] or src.get("lang"),
+                      "source_name": src.get("name") or "Google News", "source_id": src.get("id"),
+                      "domain": _domain(src.get("site") or r["url"]), "country": src.get("country") or "FR",
+                      "local_id": r["id"]}, "local")
+            n += 1
+        st.update(status="done", count=n)
+
+    async def _translated_query(self, lang: str) -> dict:
+        """Keywords in the language of a foreign edition. Names are kept as they are."""
+        p = self.p
+        if not self.p["translate"] or lang == self.p["lang"] or not self.translator.enabled:
+            return p
+        parts = {k: p[k] for k in ("all", "exact", "any", "none") if p[k]}
+        out = dict(p)
+        for k, text in parts.items():
+            terms = _terms(text)
+            todo = [t for t in terms if not t[:1].isupper()]
+            if not todo:
+                continue
+            tr = await self.translator.translate(todo, lang, p["lang"])
+            mapping = {t: (x or t) for t, x in zip(todo, tr)}
+            if k == "exact":
+                out[k] = mapping.get(text, text)
+            else:
+                out[k] = " ".join(_quote(mapping.get(t, t)) for t in terms)
+        return out
+
+    async def search_google(self, country: str, client: httpx.AsyncClient, sem: asyncio.Semaphore) -> None:
+        if country == self.home_country:
+            hl, gl, ceid, lang = "fr", "FR", "FR:fr", "fr"
+        else:
+            hl, gl, ceid, _ = COUNTRIES[country]
+            lang = hl.split("-")[0]
+        st = self.step(f"google-{country}", f"google:{country}")
+        q = await self._translated_query(lang)
+        st["query"] = describe(q)
+        seen, n, errors = set(), 0, []
+        for d_from, d_to in windows(self.p["date_from"], self.p["date_to"]):
+            query = google_query(q["all"], q["exact"], q["any"], q["none"], d_from, d_to)
+            url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl={hl}&gl={gl}&ceid={ceid}"
+            async with sem:
+                res = await fetch_feed(client, url)
+            if res.get("error"):
+                errors.append(res["error"])
+                continue
+            for it in res.get("items") or []:
+                if it["guid"] in seen:
+                    continue
+                seen.add(it["guid"])
+                outlet_url = it.get("source_url")
+                domain = _domain(outlet_url)
+                src = self.source_for(domain) if domain else None
+                self.add({"url": it["url"], "title": it["title"], "summary": "", "image": None,
+                          "published": it["published"], "lang": (src or {}).get("lang") or lang,
+                          "source_name": (src or {}).get("name") or it.get("source_name") or domain or "Google News",
+                          "source_id": (src or {}).get("id"), "domain": domain,
+                          "country": (src or {}).get("country") or country, "via_google": True},
+                         f"google:{country}")
+                n += 1
+        st.update(status="error" if errors and not n else "done", count=n, error=errors[0] if errors and not n else None)
+
+    async def search_gdelt(self, client: httpx.AsyncClient) -> None:
+        st = self.step("gdelt", "gdelt")
+        query = gdelt_query(self.p)
+        if not query:
+            st.update(status="skipped", error="keywords too short")
+            return
+        today = datetime.now(timezone.utc).date()
+        oldest = today - timedelta(days=GDELT_DAYS - 1)
+        d_from = max(datetime.strptime(self.p["date_from"], "%Y-%m-%d").date(), oldest)
+        d_to = datetime.strptime(self.p["date_to"], "%Y-%m-%d").date()
+        if d_to < oldest:
+            st.update(status="skipped", error="older than 3 months")
+            return
+        if d_from > datetime.strptime(self.p["date_from"], "%Y-%m-%d").date():
+            st["note"] = "3 months"
+        base = {"query": query, "mode": "ArtList", "format": "json", "maxrecords": "250",
+                "startdatetime": d_from.strftime("%Y%m%d000000"), "enddatetime": d_to.strftime("%Y%m%d235959")}
+        n, seen = 0, set()
+        for i, sort in enumerate(("HybridRel", "DateDesc")):
+            if i:
+                await asyncio.sleep(GDELT_PAUSE)   # GDELT allows one request every 5 seconds
+            try:
+                r = await client.get(GDELT_URL, params={**base, "sort": sort})
+                data = r.json() if r.status_code == 200 and r.text.strip().startswith("{") else None
+            except (httpx.HTTPError, ValueError) as exc:
+                st.update(error=f"{type(exc).__name__}")
+                continue
+            if data is None:
+                st.update(error=(r.text or f"HTTP {r.status_code}").strip()[:160])
+                continue
+            for a in data.get("articles") or []:
+                url = a.get("url")
+                if not url or url in seen:
+                    continue
+                seen.add(url)
+                domain = _domain(url)
+                src = self.source_for(domain)
+                try:
+                    ts = datetime.strptime(a.get("seendate", ""), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+                except ValueError:
+                    ts = time.time()
+                country = GDELT_COUNTRIES.get((a.get("sourcecountry") or "").lower())
+                self.add({"url": url, "title": (a.get("title") or "").strip(), "summary": "",
+                          "image": a.get("socialimage") or None, "published": ts,
+                          "lang": GDELT_LANGS.get((a.get("language") or "").lower(), (src or {}).get("lang")),
+                          "source_name": (src or {}).get("name") or domain, "source_id": (src or {}).get("id"),
+                          "domain": domain, "country": (src or {}).get("country") or country,
+                          "country_name": a.get("sourcecountry")}, "gdelt")
+                n += 1
+        st.update(status="done" if n or not st.get("error") else "error", count=n)
+
+    async def search_wikipedia(self, client: httpx.AsyncClient) -> None:
+        st = self.step("wikipedia", "wikipedia")
+        lang = self.p["lang"] if self.p["lang"] in ("fr", "en", "de", "es", "it") else "en"
+        term = " ".join(x for x in (self.p["exact"], self.p["all"], self.p["any"]) if x)
+        headers = {"User-Agent": USER_AGENT}
+        try:
+            r = await client.get(f"https://{lang}.wikipedia.org/w/api.php", headers=headers,
+                                 params={"action": "query", "list": "search", "srsearch": term, "srlimit": 3,
+                                         "format": "json"})
+            hits = r.json().get("query", {}).get("search", [])
+            if not hits:
+                st.update(status="done", count=0)
+                return
+            title = hits[0]["title"]
+            r = await client.get(f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title.replace(' ', '_'))}",
+                                 headers=headers)
+            s = r.json()
+            self.context = {"title": s.get("title") or title, "extract": s.get("extract") or "",
+                            "url": (s.get("content_urls") or {}).get("desktop", {}).get("page")
+                            or f"https://{lang}.wikipedia.org/wiki/{quote_plus(title.replace(' ', '_'))}",
+                            "image": (s.get("thumbnail") or {}).get("source"),
+                            "others": [{"title": h["title"], "url": f"https://{lang}.wikipedia.org/wiki/{quote_plus(h['title'].replace(' ', '_'))}"}
+                                       for h in hits[1:]]}
+            st.update(status="done", count=1)
+        except Exception as exc:
+            st.update(status="error", error=type(exc).__name__)
+
+    # -- after the search --------------------------------------------------------------
+    def dedupe(self) -> None:
+        by_url, by_title, out = {}, {}, []
+        order = {"local": 0, "gdelt": 1}   # keep the version with the most information
+        for it in sorted(self.items, key=lambda x: order.get(x["engines"][0], 2)):
+            ku = normalise_url(it["url"])
+            kt = (fold(it["title"])[:90], it.get("domain") or it.get("source_name"))
+            first = by_url.get(ku) or by_title.get(kt)
+            if first:
+                for e in it["engines"]:
+                    if e not in first["engines"]:
+                        first["engines"].append(e)
+                if not first.get("image") and it.get("image"):
+                    first["image"] = it["image"]
+                if first.get("via_google") and not it.get("via_google"):
+                    first.update(url=it["url"], via_google=False)
+                continue
+            by_url[ku], by_title[kt] = it, it
+            out.append(it)
+        self.items = [it for it in out if it["title"] and matches_loose(it, self.p)]
+
+    async def translate(self) -> None:
+        target = self.p["lang"]
+        todo = [it for it in self.items if (it.get("lang") or "") != target]
+        if not (self.p["translate"] and todo and self.translator.enabled):
+            return
+        st = self.step("translate", "translate")
+        todo.sort(key=lambda it: -it["published"])
+        todo = todo[:MAX_TRANSLATED]
+        by_lang = defaultdict(list)
+        for it in todo:
+            by_lang[it.get("lang") or "auto"].append(it)
+        n = 0
+        for lang, items in by_lang.items():
+            res = await self.translator.translate([it["title"] for it in items], target, lang)
+            for it, tr in zip(items, res):
+                if tr:
+                    it["title_tr"] = tr
+                    n += 1
+            st["count"] = n
+        st.update(status="error" if self.translator.last_error and not n else "done",
+                  error=self.translator.last_error if not n else None)
+
+    def classify(self) -> None:
+        for i, it in enumerate(self.items):
+            it["id"] = i
+            src = self.smap.get(it.get("source_id")) if it.get("source_id") else None
+            country = it.get("country")
+            if country and country != self.home_country:
+                it["group"] = "foreign"
+            elif src:
+                it["group"] = src.get("camp") or "other"
+            else:
+                it["group"] = "other"
+            if src:
+                it["camp"] = src.get("camp")
+                ind = src.get("independence") or {}
+                it["score"] = ind.get("score")
+                it["score_confidence"] = ind.get("confidence")
+
+    def events(self) -> list[dict]:
+        docs = [{"id": it["id"], "title": it.get("title_tr") or it["title"], "summary": it.get("summary") or "",
+                 "source_id": it.get("domain") or it["source_name"], "published": it["published"]}
+                for it in self.items]
+        topics = clustering.cluster(docs, threshold=0.28, event_threshold=0.12)
+        out = []
+        for t in topics:
+            members = [self.items[i] for i in t.article_ids]
+            if len(members) < 2:
+                continue
+            members.sort(key=lambda it: it["published"])
+            # headline: the member closest to the others (most shared words), preferring the interface language
+            bag = Counter()
+            toks = {}
+            for m in members:
+                toks[m["id"]] = set(tokens(m.get("title_tr") or m["title"]))
+                bag.update(toks[m["id"]])
+            best = max(members, key=lambda m: (sum(bag[w] for w in toks[m["id"]]) / (1 + len(toks[m["id"]]) ** 0.5),
+                                               m.get("lang") == self.p["lang"]))
+            groups = Counter(m["group"] for m in members)
+            out.append({"title": best.get("title_tr") or best["title"], "first_ts": members[0]["published"],
+                        "last_ts": members[-1]["published"], "articles": [m["id"] for m in members],
+                        "groups": dict(groups), "outlets": len({m.get("domain") or m["source_name"] for m in members}),
+                        "countries": sorted({m["country"] for m in members if m.get("country")})})
+        out.sort(key=lambda e: -e["first_ts"])
+        return out
+
+    def summary(self) -> dict:
+        tl = defaultdict(Counter)
+        outlets: dict[str, dict] = {}
+        countries = Counter()
+        names = Counter()
+        query_words = {stem(fold(w)) for t in _terms(" ".join([self.p["all"], self.p["exact"], self.p["any"]]))
+                       for w in t.split()}
+        for it in self.items:
+            day = datetime.fromtimestamp(it["published"], timezone.utc).strftime("%Y-%m-%d")
+            tl[day][it["group"]] += 1
+            key = it.get("source_id") or it.get("domain") or it["source_name"]
+            o = outlets.setdefault(key, {"name": it["source_name"], "domain": it.get("domain"),
+                                         "source_id": it.get("source_id"), "group": it["group"],
+                                         "country": it.get("country"), "score": it.get("score"), "count": 0,
+                                         "first_ts": it["published"], "last_ts": it["published"]})
+            o["count"] += 1
+            o["first_ts"] = min(o["first_ts"], it["published"])
+            o["last_ts"] = max(o["last_ts"], it["published"])
+            countries[it.get("country") or "?"] += 1
+            seen = set()
+            for noun in proper_nouns(". " + (it.get("title_tr") or it["title"]) + ". " + (it.get("summary") or "")):
+                k = stem(fold(noun))
+                if k in query_words or k in seen:
+                    continue
+                seen.add(k)
+                names[noun] += 1
+        days = []
+        a = datetime.strptime(self.p["date_from"], "%Y-%m-%d")
+        b = datetime.strptime(self.p["date_to"], "%Y-%m-%d")
+        while a <= b:
+            k = a.strftime("%Y-%m-%d")
+            days.append({"day": k, **{g: tl[k].get(g, 0) for g in GROUPS}})
+            a += timedelta(days=1)
+        return {
+            "timeline": days,
+            "outlets": sorted(outlets.values(), key=lambda o: -o["count"]),
+            "countries": [{"code": c, "count": n} for c, n in countries.most_common()],
+            "names": [{"name": n, "count": c} for n, c in names.most_common(25) if c >= 2],
+            "groups": dict(Counter(it["group"] for it in self.items)),
+        }
+
+    async def run(self) -> dict:
+        p = self.p
+        countries = []
+        if p["google"]:
+            countries.append(self.home_country)
+        if p["foreign"]:
+            wanted = list(p["countries"]) or list(DEFAULT_FOREIGN)
+            if p["auto_countries"]:
+                wanted = detect_countries(p, self.home_country) + wanted
+            for c in wanted:
+                if c not in countries and c in COUNTRIES:
+                    countries.append(c)
+        countries = countries[:MAX_EDITIONS + (1 if p["google"] else 0)]
+        async with make_client() as client:
+            sem = asyncio.Semaphore(4)
+            jobs = []
+            if p["local"]:
+                jobs.append(self.search_local())
+            jobs += [self.search_google(c, client, sem) for c in countries]
+            if p["gdelt"]:
+                jobs.append(self.search_gdelt(client))
+            if p["wikipedia"]:
+                jobs.append(self.search_wikipedia(client))
+            await asyncio.gather(*jobs, return_exceptions=True)
+        for st in self.steps:
+            if st["status"] == "running":
+                st["status"] = "error"
+        found = len(self.items)
+        self.dedupe()
+        await self.translate()
+        self.classify()
+        events = await asyncio.to_thread(self.events)
+        summary = await asyncio.to_thread(self.summary)
+        self.status = "done"
+        return {"params": p, "steps": self.steps, "found": found, "articles": self.items, "events": events,
+                "context": self.context, "seconds": round(time.time() - self.started, 1), **summary}
+
+
+def matches_loose(item: dict, p: dict) -> bool:
+    """Drop results that contain an excluded word (search engines do not always honour exclusions)."""
+    text = fold(item["title"] + " " + (item.get("summary") or ""))
+    return not any(fold(t) in text for t in _terms(p["none"]))
+
+
+# -- jobs ---------------------------------------------------------------------------------------
+class Investigations:
+    """Runs investigations in the background and keeps them (they are "case files")."""
+
+    def __init__(self, engine, translator):
+        self.engine = engine
+        self.translator = translator
+        self.running: dict[int, Investigation] = {}
+        engine.db.execute("""CREATE TABLE IF NOT EXISTS investigations (
+            id INTEGER PRIMARY KEY, created REAL, name TEXT, params TEXT, result TEXT, status TEXT)""")
+
+    def start(self, params: dict) -> int:
+        p = clean_params(params)
+        name = p["name"] or describe(p)
+        cur = self.engine.db.execute("INSERT INTO investigations(created, name, params, status) VALUES(?,?,?,?)",
+                                     (time.time(), name, json.dumps(p, ensure_ascii=False), "running"))
+        inv_id = cur.lastrowid
+        inv = Investigation(self.engine, self.translator, p)
+        self.running[inv_id] = inv
+
+        async def go():
+            try:
+                result = await inv.run()
+                status = "done"
+            except Exception as exc:   # keep the case file, say what went wrong
+                log.exception("investigation %s failed", inv_id)
+                result = {"params": p, "steps": inv.steps, "error": f"{type(exc).__name__}: {exc}"}
+                status = "error"
+            self.engine.db.execute("UPDATE investigations SET result=?, status=? WHERE id=?",
+                                   (json.dumps(result, ensure_ascii=False), status, inv_id))
+            self.running.pop(inv_id, None)
+
+        asyncio.get_running_loop().create_task(go())
+        return inv_id
+
+    def get(self, inv_id: int) -> dict | None:
+        if inv_id in self.running:
+            inv = self.running[inv_id]
+            return {"id": inv_id, "status": "running", "name": inv.p["name"] or describe(inv.p),
+                    "params": inv.p, "steps": inv.steps, "found": len(inv.items),
+                    "seconds": round(time.time() - inv.started)}
+        rows = self.engine.db.query("SELECT * FROM investigations WHERE id=?", (inv_id,))
+        if not rows:
+            return None
+        r = rows[0]
+        result = json.loads(r["result"]) if r["result"] else {}
+        status = r["status"] if r["result"] else "lost"   # app restarted during the search
+        return {"id": r["id"], "created": r["created"], "name": r["name"], "status": status,
+                **{"params": json.loads(r["params"])}, **result}
+
+    def list(self) -> list[dict]:
+        rows = self.engine.db.query("SELECT id, created, name, params, status, "
+                                    "json_extract(result, '$.found') AS found, "
+                                    "json_array_length(json_extract(result, '$.articles')) AS kept "
+                                    "FROM investigations ORDER BY created DESC LIMIT 100")
+        for r in rows:
+            r["params"] = json.loads(r["params"])
+            if r["id"] in self.running:
+                r["status"] = "running"
+        return rows
+
+    def rename(self, inv_id: int, name: str) -> None:
+        self.engine.db.execute("UPDATE investigations SET name=? WHERE id=?", (name.strip()[:120], inv_id))
+
+    def delete(self, inv_id: int) -> None:
+        self.engine.db.execute("DELETE FROM investigations WHERE id=?", (inv_id,))
