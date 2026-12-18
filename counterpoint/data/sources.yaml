@@ -6,7 +6,7 @@
 # ownership_name: name of the outlet in the Monde diplomatique / Acrimed dataset (owners are looked up there)
 # funding.model: reader_funded | donation_funded | mixed | ad_funded | public_service | unknown
 # funding.shares (optional): revenue breakdown in %, only with funding.evidence (URL of the published accounts)
-# feeds[].checked: false until the feed URL has been tested; the app falls back to auto-discovery on the site.
+# feeds: all URLs were tested from a home connection on 2026-12-18. Outlets that block feed readers go through a Google News "site:" search (headlines only, link via Google).
 #
 # Leanings are deliberately not stored: the app compares camps (mainstream vs independent), not opinions.
 
@@ -22,12 +22,12 @@
   ownership_name: France Info
   funding: {model: public_service}
   feeds:
-    - {url: https://www.francetvinfo.fr/titres.rss, checked: false}
-    - {url: https://www.francetvinfo.fr/politique.rss, theme: politics, checked: false}
-    - {url: https://www.francetvinfo.fr/monde.rss, scope: international, checked: false}
-    - {url: https://www.francetvinfo.fr/sante.rss, theme: health, checked: false}
-    - {url: https://www.francetvinfo.fr/internet.rss, theme: tech, checked: false}
-    - {url: https://www.francetvinfo.fr/economie.rss, theme: economy, checked: false}
+    - {url: https://www.francetvinfo.fr/titres.rss}
+    - {url: https://www.francetvinfo.fr/politique.rss, theme: politics}
+    - {url: https://www.francetvinfo.fr/monde.rss, scope: international}
+    - {url: https://www.francetvinfo.fr/sante.rss, theme: health}
+    - {url: https://www.francetvinfo.fr/internet.rss, theme: tech}
+    - {url: https://www.francetvinfo.fr/economie.rss, theme: economy}
 
 - id: lemonde
   name: Le Monde
@@ -41,13 +41,13 @@
   ownership_name: Le Monde
   funding: {model: mixed}
   feeds:
-    - {url: https://www.lemonde.fr/rss/une.xml, checked: false}
-    - {url: https://www.lemonde.fr/international/rss_full.xml, scope: international, checked: false}
-    - {url: https://www.lemonde.fr/politique/rss_full.xml, theme: politics, checked: false}
-    - {url: https://www.lemonde.fr/sante/rss_full.xml, theme: health, checked: false}
-    - {url: https://www.lemonde.fr/pixels/rss_full.xml, theme: tech, checked: false}
-    - {url: https://www.lemonde.fr/sciences/rss_full.xml, theme: science, checked: false}
-    - {url: https://www.lemonde.fr/planete/rss_full.xml, theme: environment, checked: false}
+    - {url: https://www.lemonde.fr/rss/une.xml}
+    - {url: https://www.lemonde.fr/international/rss_full.xml, scope: international}
+    - {url: https://www.lemonde.fr/politique/rss_full.xml, theme: politics}
+    - {url: https://www.lemonde.fr/sante/rss_full.xml, theme: health}
+    - {url: https://www.lemonde.fr/pixels/rss_full.xml, theme: tech}
+    - {url: https://www.lemonde.fr/sciences/rss_full.xml, theme: science}
+    - {url: https://www.lemonde.fr/planete/rss_full.xml, theme: environment}
 
 - id: lefigaro
   name: Le Figaro
@@ -61,10 +61,10 @@
   ownership_name: Le Figaro
   funding: {model: mixed}
   feeds:
-    - {url: https://www.lefigaro.fr/rss/figaro_actualites.xml, checked: false}
-    - {url: https://www.lefigaro.fr/rss/figaro_politique.xml, theme: politics, checked: false}
-    - {url: https://www.lefigaro.fr/rss/figaro_international.xml, scope: international, checked: false}
-    - {url: https://www.lefigaro.fr/rss/figaro_sante.xml, theme: health, checked: false}
+    - {url: https://www.lefigaro.fr/rss/figaro_actualites.xml}
+    - {url: https://www.lefigaro.fr/rss/figaro_politique.xml, theme: politics}
+    - {url: https://www.lefigaro.fr/rss/figaro_international.xml, scope: international}
+    - {url: https://www.lefigaro.fr/rss/figaro_sante.xml, theme: health}
 
 - id: liberation
   name: Libération
@@ -78,7 +78,7 @@
   ownership_name: Libération
   funding: {model: mixed}
   feeds:
-    - {url: "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml", checked: false}
+    - {url: "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml"}
 
 - id: leparisien
   name: Le Parisien
@@ -92,7 +92,7 @@
   ownership_name: Le Parisien
   funding: {model: mixed}
   feeds:
-    - {url: https://feeds.leparisien.fr/leparisien/rss, checked: false}
+    - {url: https://feeds.leparisien.fr/leparisien/rss}
 
 - id: ouestfrance
   name: Ouest-France
@@ -105,7 +105,7 @@
   default: false
   funding: {model: mixed}
   feeds:
-    - {url: https://www.ouest-france.fr/rss/une, checked: false}
+    - {url: https://www.ouest-france.fr/rss/une}
 
 - id: 20minutes
   name: 20 Minutes
@@ -119,7 +119,7 @@
   ownership_name: 20 Minutes
   funding: {model: ad_funded}
   feeds:
-    - {url: https://www.20minutes.fr/feeds/rss-une.xml, checked: false}
+    - {url: https://www.20minutes.fr/feeds/rss-une.xml}
 
 - id: bfmtv
   name: BFMTV
@@ -133,7 +133,7 @@
   ownership_name: BFM TV
   funding: {model: ad_funded}
   feeds:
-    - {url: https://www.bfmtv.com/rss/news-24-7/, checked: false}
+    - {url: https://www.bfmtv.com/rss/news-24-7/}
 
 - id: cnews
   name: CNews
@@ -146,7 +146,8 @@
   default: false
   ownership_name: CNews
   funding: {model: ad_funded}
-  feeds: []
+  feeds:
+    - {url: https://www.cnews.fr/rss.xml}
 
 - id: europe1
   name: Europe 1
@@ -159,7 +160,8 @@
   default: false
   ownership_name: Europe 1
   funding: {model: ad_funded}
-  feeds: []
+  feeds:
+    - {url: https://www.europe1.fr/rss.xml}
 
 - id: jdd
   name: Le Journal du dimanche
@@ -172,7 +174,8 @@
   default: false
   ownership_name: Le Journal du dimanche
   funding: {model: mixed}
-  feeds: []
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:lejdd.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: humanite
   name: L'Humanité
@@ -185,7 +188,7 @@
   default: false
   funding: {model: mixed}
   feeds:
-    - {url: https://www.humanite.fr/feed, checked: false}
+    - {url: https://www.humanite.fr/feed}
 
 - id: valeursactuelles
   name: Valeurs actuelles
@@ -198,7 +201,8 @@
   default: false
   ownership_name: Valeurs actuelles
   funding: {model: mixed}
-  feeds: []
+  feeds:
+    - {url: https://www.valeursactuelles.com/feed}
 
 - id: marianne
   name: Marianne
@@ -211,7 +215,8 @@
   default: false
   ownership_name: Marianne
   funding: {model: mixed}
-  feeds: []
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:marianne.net+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: lepoint
   name: Le Point
@@ -224,7 +229,8 @@
   default: false
   ownership_name: Le Point
   funding: {model: mixed}
-  feeds: []
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:lepoint.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: lexpress
   name: L'Express
@@ -237,7 +243,8 @@
   default: false
   ownership_name: L’Express
   funding: {model: mixed}
-  feeds: []
+  feeds:
+    - {url: https://www.lexpress.fr/arc/outboundfeeds/rss/alaune.xml}
 
 # --- Independent / alternative --------------------------------------------------------
 
@@ -251,7 +258,8 @@
   paywall: partial
   default: true
   funding: {model: unknown}
-  feeds: []
+  feeds:
+    - {url: https://www.francesoir.fr/rss.xml}
 
 - id: sudradio
   name: Sud Radio
@@ -265,7 +273,7 @@
   ownership_name: Sud Radio
   funding: {model: ad_funded}
   feeds:
-    - {url: https://www.sudradio.fr/feed/, checked: false}
+    - {url: https://www.sudradio.fr/feed/}
 
 - id: frontpopulaire
   name: Front Populaire
@@ -277,7 +285,8 @@
   paywall: partial
   default: false
   funding: {model: reader_funded}
-  feeds: []
+  feeds:
+    - {url: https://frontpopulaire.fr/rss}
 
 - id: courrierdesstrateges
   name: Le Courrier des Stratèges
@@ -290,7 +299,7 @@
   default: false
   funding: {model: reader_funded}
   feeds:
-    - {url: https://lecourrierdesstrateges.fr/feed/, checked: false}
+    - {url: https://lecourrierdesstrateges.fr/rss/}
 
 - id: elucid
   name: Élucid
@@ -302,7 +311,8 @@
   paywall: partial
   default: false
   funding: {model: reader_funded}
-  feeds: []
+  feeds:
+    - {url: https://elucid.media/feed}
 
 - id: lescrises
   name: Les Crises
@@ -315,7 +325,7 @@
   default: true
   funding: {model: donation_funded}
   feeds:
-    - {url: https://www.les-crises.fr/feed/, checked: false}
+    - {url: https://www.les-crises.fr/feed/}
 
 - id: epochtimesfr
   name: Epoch Times France
@@ -328,7 +338,7 @@
   default: false
   funding: {model: unknown}
   feeds:
-    - {url: https://www.epochtimes.fr/feed, checked: false}
+    - {url: https://www.epochtimes.fr/api/rss/feed}
 
 - id: omerta
   name: Omerta
@@ -354,7 +364,7 @@
   ownership: {independent: true}
   funding: {model: reader_funded}
   feeds:
-    - {url: https://www.mediapart.fr/articles/feed, checked: false}
+    - {url: https://www.mediapart.fr/articles/feed}
 
 - id: blast
   name: Blast
@@ -366,7 +376,8 @@
   paywall: none
   default: true
   funding: {model: donation_funded}
-  feeds: []
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:blast-info.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: lemedia
   name: Le Média
@@ -378,7 +389,8 @@
   paywall: none
   default: false
   funding: {model: donation_funded}
-  feeds: []
+  feeds:
+    - {url: https://api.lemediatv.fr/rss.xml}
 
 - id: offinvestigation
   name: Off Investigation
@@ -390,7 +402,8 @@
   paywall: partial
   default: false
   funding: {model: reader_funded}
-  feeds: []
+  feeds:
+    - {url: https://off-investigation.fr/feed/}
 
 - id: reporterre
   name: Reporterre
@@ -403,7 +416,7 @@
   default: true
   funding: {model: donation_funded}
   feeds:
-    - {url: "https://reporterre.net/spip.php?page=backend", theme: environment, checked: false}
+    - {url: "https://reporterre.net/spip.php?page=backend", theme: environment}
 
 - id: basta
   name: Basta!
@@ -416,7 +429,7 @@
   default: false
   funding: {model: donation_funded}
   feeds:
-    - {url: "https://basta.media/spip.php?page=backend", checked: false}
+    - {url: "https://basta.media/spip.php?page=backend"}
 
 - id: qg
   name: QG
@@ -428,7 +441,8 @@
   paywall: partial
   default: false
   funding: {model: reader_funded}
-  feeds: []
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:qg.media+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
 
 - id: mondediplo
   name: Le Monde diplomatique
@@ -442,7 +456,7 @@
   ownership_name: Le Monde diplomatique
   funding: {model: reader_funded}
   feeds:
-    - {url: https://www.monde-diplomatique.fr/recents.xml, theme: geopolitics, checked: false}
+    - {url: https://www.monde-diplomatique.fr/rss/, theme: geopolitics}
 
 # --- Local and regional (Isère / Auvergne-Rhône-Alpes) ---------------------------------
 
@@ -460,7 +474,7 @@
   ownership_name: Le Dauphiné libéré
   funding: {model: mixed}
   feeds:
-    - {url: https://www.ledauphine.com/rss, checked: false}
+    - {url: https://www.ledauphine.com/rss}
 
 - id: leprogres
   name: Le Progrès
@@ -476,7 +490,7 @@
   ownership_name: Le Progrès
   funding: {model: mixed}
   feeds:
-    - {url: https://www.leprogres.fr/rss, checked: false}
+    - {url: https://www.leprogres.fr/rss}
 
 - id: france3ara
   name: France 3 Auvergne-Rhône-Alpes
@@ -491,7 +505,7 @@
   ownership_name: France 3
   funding: {model: public_service}
   feeds:
-    - {url: https://france3-regions.francetvinfo.fr/auvergne-rhone-alpes/rss, checked: false}
+    - {url: https://france3-regions.francetvinfo.fr/auvergne-rhone-alpes/rss}
 
 - id: iciisere
   name: ici Isère
@@ -522,7 +536,7 @@
   ownership_name: Lyon Capitale
   funding: {model: mixed}
   feeds:
-    - {url: https://www.lyoncapitale.fr/feed/, checked: false}
+    - {url: https://www.lyoncapitale.fr/feed/}
 
 - id: rue89lyon
   name: Rue89Lyon
@@ -537,7 +551,7 @@
   default: false
   funding: {model: reader_funded}
   feeds:
-    - {url: https://www.rue89lyon.fr/feed/, checked: false}
+    - {url: https://www.rue89lyon.fr/feed/}
 
 - id: placegrenet
   name: Place Gre'net
@@ -552,7 +566,7 @@
   default: false
   funding: {model: mixed}
   feeds:
-    - {url: https://www.placegrenet.fr/feed, checked: false}
+    - {url: https://www.placegrenet.fr/feed}
 
 # --- International -------------------------------------------------------------------
 
@@ -568,7 +582,7 @@
   ownership_name: France 24
   funding: {model: public_service}
   feeds:
-    - {url: https://www.france24.com/fr/rss, checked: false}
+    - {url: https://www.france24.com/fr/rss}
 
 - id: rfi
   name: RFI
@@ -582,7 +596,7 @@
   ownership_name: Radio France International
   funding: {model: public_service}
   feeds:
-    - {url: https://www.rfi.fr/fr/rss, checked: false}
+    - {url: https://www.rfi.fr/fr/rss}
 
 - id: courrierinternational
   name: Courrier international
@@ -596,7 +610,7 @@
   ownership_name: Courrier international
   funding: {model: mixed}
   feeds:
-    - {url: https://www.courrierinternational.com/feed/all/rss.xml, checked: false}
+    - {url: https://www.courrierinternational.com/feed/all/rss.xml}
 
 - id: legrandcontinent
   name: Le Grand Continent
@@ -609,7 +623,7 @@
   default: false
   funding: {model: mixed}
   feeds:
-    - {url: https://legrandcontinent.eu/fr/feed/, theme: geopolitics, checked: false}
+    - {url: https://legrandcontinent.eu/fr/feed/, theme: geopolitics}
 
 - id: bbc
   name: BBC News
@@ -622,7 +636,7 @@
   default: true
   funding: {model: public_service}
   feeds:
-    - {url: https://feeds.bbci.co.uk/news/world/rss.xml, checked: false}
+    - {url: https://feeds.bbci.co.uk/news/world/rss.xml}
 
 - id: guardian
   name: The Guardian
@@ -636,7 +650,7 @@
   ownership: {independent: true}
   funding: {model: mixed}
   feeds:
-    - {url: https://www.theguardian.com/world/rss, checked: false}
+    - {url: https://www.theguardian.com/world/rss}
 
 - id: aljazeera
   name: Al Jazeera
@@ -649,7 +663,7 @@
   default: false
   funding: {model: public_service}
   feeds:
-    - {url: https://www.aljazeera.com/xml/rss/all.xml, checked: false}
+    - {url: https://www.aljazeera.com/xml/rss/all.xml}
 
 # --- Themes ---------------------------------------------------------------------------
 
@@ -664,7 +678,7 @@
   default: true
   funding: {model: reader_funded}
   feeds:
-    - {url: https://next.ink/feed/, theme: tech, checked: false}
+    - {url: https://next.ink/feed/, theme: tech}
 
 - id: numerama
   name: Numerama
@@ -678,7 +692,7 @@
   ownership_name: Numerama
   funding: {model: ad_funded}
   feeds:
-    - {url: https://www.numerama.com/feed/, theme: tech, checked: false}
+    - {url: https://www.numerama.com/feed/, theme: tech}
 
 - id: theconversation
   name: The Conversation France
@@ -691,4 +705,4 @@
   default: true
   funding: {model: mixed}
   feeds:
-    - {url: https://theconversation.com/fr/articles.atom, theme: science, checked: false}
+    - {url: https://theconversation.com/fr/articles.atom, theme: science}

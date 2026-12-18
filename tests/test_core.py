@@ -90,3 +90,13 @@ def test_catalogue_ships_with_package():
     sources = yaml.safe_load(CATALOGUE.read_text("utf-8"))
     assert len(sources) > 30
     assert len({s["id"] for s in sources}) == len(sources)
+
+
+def test_google_news_titles_lose_outlet_suffix():
+    from counterpoint.fetcher import parse_feed
+    xml = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
+    <item><title>Budget : le vote repousse - Le JDD</title><link>https://news.google.com/rss/articles/x</link>
+    <description>Budget : le vote repousse&amp;nbsp;&amp;nbsp;Le JDD</description></item></channel></rss>"""
+    _, items = parse_feed(xml, "https://news.google.com/rss/search?q=site:lejdd.fr")
+    assert items[0]["title"] == "Budget : le vote repousse"
+    assert items[0]["source_name"] == "Le JDD" and items[0]["summary"] == ""

@@ -49,6 +49,7 @@ def _entry_image(entry) -> str | None:
 def parse_feed(content: bytes, feed_url: str, max_summary: int = 600) -> tuple[dict, list[dict]]:
     parsed = feedparser.parse(content)
     now = time.time()
+    google = "news.google.com" in feed_url
     items = []
     for e in parsed.entries:
         link = e.get("link")
@@ -57,6 +58,11 @@ def parse_feed(content: bytes, feed_url: str, max_summary: int = 600) -> tuple[d
             continue
         link = urljoin(feed_url, link)
         summary = clean_html(e.get("summary") or e.get("description") or "")
+        outlet = None
+        if google and " - " in title:
+            # Google News titles end with " - Outlet"; its summary only repeats title and outlet.
+            title, _, outlet = title.rpartition(" - ")
+            summary = ""
         if summary.startswith(title):
             summary = summary[len(title):].strip(" -–:")
         if len(summary) > max_summary:
@@ -71,6 +77,7 @@ def parse_feed(content: bytes, feed_url: str, max_summary: int = 600) -> tuple[d
             "image": _entry_image(e),
             "author": clean_html(e.get("author")) or None,
             "published": min(published, now),
+            "source_name": outlet,
         })
     meta = {"title": clean_html(parsed.feed.get("title")), "lang": (parsed.feed.get("language") or "")[:2] or None,
             "bozo": bool(parsed.bozo and not parsed.entries)}

@@ -109,7 +109,10 @@ def google_news_url(terms: list[str], country: str) -> str:
 
 def _split_source(item: dict) -> dict:
     """Google News titles end with " - Outlet name"."""
-    title, _, outlet = item["title"].rpartition(" - ")
+    if item.get("source_name"):
+        title, outlet = item["title"], item["source_name"]
+    else:
+        title, _, outlet = item["title"].rpartition(" - ")
     return {"title": title or item["title"], "source_name": outlet if title else None,
             "url": item["url"], "published": item["published"]}
 
