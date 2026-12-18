@@ -392,7 +392,7 @@
   "sports.r.l": "D",
   "sports.matches": "Résultats et matchs",
   "sports.table": "Classement",
-  "sports.nomatch": "Pas de match cette semaine.",
+  "sports.nomatch": "Pas de match prévu pour l'instant.",
   "sports.team": "Équipe",
   "sports.p": "J",
   "sports.w": "G",
@@ -419,5 +419,7 @@
   "sport.football": "Football US",
   "sport.baseball": "Baseball",
   "sport.mma": "MMA",
-  "sport.golf": "Golf"
+  "sport.golf": "Golf",
+  "sports.stale": "Attention : la source n'a pas encore le classement de cette saison (dernier disponible : {season}).",
+  "sports.season": "Saison"
 }

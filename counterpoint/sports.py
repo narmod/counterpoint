@@ -126,23 +126,56 @@ async def scoreboard(sport: str, league: str, day: str | None = None) -> dict:
             "events": events}
 
 
+def _calendar_days(data: dict) -> list:
+    """Match days a league publishes in its scoreboard calendar (football: one entry per match day)."""
+    days = set()
+    for lg in data.get("leagues") or []:
+        for c in lg.get("calendar") or []:
+            if isinstance(c, str):
+                days.add(c[:10])
+    return sorted(days)
+
+
 async def week(sport: str, league: str) -> dict:
-    """Matches from 3 days ago to 4 days ahead: recent results and upcoming fixtures."""
+    """Recent results and upcoming matches.
+
+    Uses the league's own calendar when it has one (last match days and next ones, so a winter break
+    still shows the last round and the next), else the days from 3 days ago to 4 days ahead, else a
+    date range (tournaments: tennis, F1, golf)."""
     _check(sport, league)
     today = datetime.now(timezone.utc).date()
-    days = [(today + timedelta(days=d)).isoformat() for d in range(-3, 5)]
+    base = await _get(f"{SITE}/{sport}/{league}/scoreboard", ttl=600)
+    cal = _calendar_days(base)
+    if cal:
+        iso = today.isoformat()
+        days = [d for d in cal if d < iso][-3:] + [iso] + [d for d in cal if d > iso][:3]
+    else:
+        days = [(today + timedelta(days=d)).isoformat() for d in range(-3, 5)]
     res = await asyncio.gather(*(scoreboard(sport, league, d) for d in days), return_exceptions=True)
     ok = [r for r in res if isinstance(r, dict)]
-    if not ok:
-        raise res[0]
+    head = ok[0] if ok else await scoreboard(sport, league)
     seen, events = set(), []
-    for r in ok:
-        for ev in r["events"]:
+
+    def add(evs):
+        for ev in evs:
             if ev["id"] not in seen:
                 seen.add(ev["id"])
                 events.append(ev)
+
+    for r in ok:
+        add(r["events"])
+    if not events:
+        add(head["events"])
+    if not events and not cal:
+        try:   # tournaments: one call over a long range (football refuses ranges)
+            rng = f"{(today - timedelta(days=21)):%Y%m%d}-{(today + timedelta(days=120)):%Y%m%d}"
+            data = await _get(f"{SITE}/{sport}/{league}/scoreboard", {"dates": rng, "limit": 300}, ttl=600)
+            evs = sorted((event(e, sport, league) for e in data.get("events") or []), key=lambda e: e["date"] or "")
+            add([e for e in evs if e["state"] != "pre"][-3:] + [e for e in evs if e["state"] == "pre"][:5])
+        except Exception as exc:
+            log.info("range scoreboard for %s/%s unavailable: %s", sport, league, exc)
     events.sort(key=lambda e: e["date"] or "")
-    return {**ok[0], "events": events}
+    return {**head, "events": events}
 
 
 def _stat(entry: dict, *names: str):
@@ -172,7 +205,13 @@ async def standings(sport: str, league: str) -> dict:
         rows.sort(key=lambda r: float(r["rank"]) if str(r["rank"] or "").replace(".", "").isdigit() else 999)
         if rows:
             groups.append({"name": node.get("name") or data.get("name"), "rows": rows})
-    return {"sport": sport, "league": league, "name": data.get("name"), "groups": groups}
+    season = next(((n.get("standings") or {}).get("season") for n in nodes if (n.get("standings") or {}).get("season")), None)
+    label = next(((n.get("standings") or {}).get("seasonDisplayName") for n in nodes
+                  if (n.get("standings") or {}).get("seasonDisplayName")), None)
+    # some competitions (rugby) only have an old season at the source: say so instead of showing it as current
+    stale = bool(season) and int(season) < datetime.now(timezone.utc).year - 1
+    return {"sport": sport, "league": league, "name": data.get("name"), "season": label or season,
+            "stale": stale, "groups": groups}
 
 
 async def teams(sport: str, league: str) -> list[dict]:

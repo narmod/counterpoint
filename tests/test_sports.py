@@ -54,3 +54,24 @@ def test_clean_sports_rejects_bad_values():
                                           {"sport": "soccer", "league": "fra.1", "id": "abc"}]})
     assert out["leagues"] == ["soccer/fra.1"]
     assert [t["id"] for t in out["teams"]] == ["167"]
+
+
+def test_week_uses_league_calendar_over_a_break(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    today = datetime.now(timezone.utc).date()
+    last, nxt = (today - timedelta(days=5)).isoformat(), (today + timedelta(days=16)).isoformat()
+    asked = []
+
+    async def fake_get(url, params=None, ttl=0):
+        day = (params or {}).get("dates")
+        asked.append(day)
+        evs = []
+        if day == last.replace("-", ""):
+            evs = [{**EV, "id": "10", "date": last + "T20:00Z"}]
+        if day == nxt.replace("-", ""):
+            evs = [{**EV, "id": "11", "date": nxt + "T20:00Z"}]
+        return {"leagues": [{"name": "Ligue 1", "calendar": [last + "T07:00Z", nxt + "T07:00Z"]}], "events": evs}
+    monkeypatch.setattr(sports, "_get", fake_get)
+    wk = asyncio.run(sports.week("soccer", "fra.1"))
+    assert [e["id"] for e in wk["events"]] == ["10", "11"]
+    assert len(asked) == 4   # calendar + last day + today + next day

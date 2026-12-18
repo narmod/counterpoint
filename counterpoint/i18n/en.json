@@ -392,7 +392,7 @@
   "sports.r.l": "L",
   "sports.matches": "Results and fixtures",
   "sports.table": "Table",
-  "sports.nomatch": "No match this week.",
+  "sports.nomatch": "No match scheduled for now.",
   "sports.team": "Team",
   "sports.p": "P",
   "sports.w": "W",
@@ -419,5 +419,7 @@
   "sport.football": "American football",
   "sport.baseball": "Baseball",
   "sport.mma": "MMA",
-  "sport.golf": "Golf"
+  "sport.golf": "Golf",
+  "sports.stale": "Note: the source does not have this season's table yet (latest available: {season}).",
+  "sports.season": "Season"
 }

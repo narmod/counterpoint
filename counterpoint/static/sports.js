@@ -115,7 +115,9 @@ async function loadTable(sec) {
     const st = await api(`sports/${sport}/${league}/standings`);
     const mine = new Set(cfg().teams.map((x) => x.id));
     const draws = st.groups.some((g) => g.rows.some((r) => r.draws != null));
-    box.innerHTML = st.groups.map((g) => `${st.groups.length > 1 ? `<h4>${esc(g.name)}</h4>` : ""}<table class="stand">
+    const note = st.stale ? `<p class="meta warn">${esc(t("sports.stale").replace("{season}", st.season || ""))}</p>`
+      : st.season ? `<p class="meta">${esc(t("sports.season"))} ${esc(st.season)}</p>` : "";
+    box.innerHTML = note + st.groups.map((g) => `${st.groups.length > 1 ? `<h4>${esc(g.name)}</h4>` : ""}<table class="stand">
       <thead><tr><th>#</th><th>${esc(t("sports.team"))}</th><th>${esc(t("sports.p"))}</th><th>${esc(t("sports.w"))}</th>${draws ? `<th>${esc(t("sports.d"))}</th>` : ""}<th>${esc(t("sports.l"))}</th><th>${esc(t("sports.diff"))}</th><th>${esc(t("sports.pts"))}</th></tr></thead>
       <tbody>${g.rows.map((r) => `<tr class="${mine.has(r.id) ? "mine" : ""}" title="${esc(r.note || "")}"><td>${esc(r.rank ?? "")}</td>
         <td class="tn">${logo(r.logo)} ${esc(r.name)}</td><td>${esc(r.played ?? "")}</td><td>${esc(r.wins ?? "")}</td>${draws ? `<td>${esc(r.draws ?? "")}</td>` : ""}
