@@ -87,3 +87,11 @@ def test_copy_profile():
     assert n["favorites"] >= 1
     assert aid in [a["id"] for a in client.get("/api/favorites", headers=BOB).json()]
     assert client.post("/api/admin/users/copy", json={"from": "", "to": "nobody"}).status_code == 400
+
+
+def test_outlets_benchmark():
+    _article()
+    rows = client.get("/api/outlets/benchmark").json()
+    assert rows and {"name", "owner", "funding", "score", "articles", "removed", "coverage", "enabled"} <= set(rows[0])
+    assert not any(r["id"].startswith("googlenews") for r in rows)
+    assert len(rows) > len([r for r in rows if r["enabled"]]) > 0

@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.17.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.18.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -165,6 +165,12 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
 - **Sujets suivis** : *Suivre ce sujet* le garde des jours et des semaines ; sa page (`#/story/<id>`) montre la
   chronologie jour par jour, les nouveaux noms, les médias qui continuent ou ont arrêté d'en parler, et un récit IA facultatif.
 - **Explorer** (`#/explore`) regroupe les pages d'analyse, toutes calculées sans IA :
+  - *Les médias* (`#/media`, aussi dans le menu Plus) : le banc d'essai de tous les médias du catalogue, en un
+    tableau triable et filtrable (recherche, type, pays, médias suivis ou tous) : pays, type, portée, propriétaire final
+    et sa nature, financement, accès payant, note d'indépendance, vos étoiles, puis ce qui est mesuré sur la période
+    (articles, part de textes propres, textes repris par d'autres, crédits d'agence, délai médian, part des sujets
+    couverts, titres modifiés, articles retirés). Export CSV. La fiche d'un média (`#/source/<id>`) montre en plus la
+    chaîne de propriété complète et le calcul de la note.
   - *Tendances* (`#/trends`) : articles par heure pour chaque sujet sur 24 h, les sujets en hausse (3 dernières
     heures comparées aux 9 précédentes), en baisse et les plus couverts.
   - *Personnalités* (`#/people`) : les noms repérés dans les titres et résumés sur 48 h, avec la part grands médias /

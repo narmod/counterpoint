@@ -482,6 +482,11 @@ def outlets_table():
     return engine.insight.outlets_table()
 
 
+@app.get("/api/outlets/benchmark")
+def outlets_benchmark():
+    return engine.insight.benchmark()
+
+
 @app.get("/api/sources/{source_id}/stats")
 def source_stats(source_id: str):
     st = engine.insight.source_stats(source_id)

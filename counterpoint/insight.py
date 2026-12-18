@@ -249,7 +249,8 @@ class Insight:
         mine = [a for a in all_arts if a["source_id"] == source_id]
         enabled = {s["id"] for s in smap.values() if s.get("enabled")}
         others = [a for a in all_arts if a["source_id"] != source_id and a["source_id"] in enabled]
-        out = {"source": {k: src.get(k) for k in ("id", "name", "camp", "scope", "country", "site", "independence")},
+        out = {"source": {k: src.get(k) for k in ("id", "name", "camp", "scope", "country", "site", "independence",
+                                                  "owners", "funding", "paywall", "lang", "trust", "enabled")},
                "days": days, "articles": len(mine), "per_day": round(len(mine) / days, 1)}
         if not mine:
             return out
@@ -335,6 +336,38 @@ class Insight:
                         "median_delay_min": round(statistics.median(delays[sid])) if delays.get(sid) else None,
                         "score": (s.get("independence") or {}).get("score")})
         out.sort(key=lambda x: -x["articles"])
+        return out
+
+    def benchmark(self) -> list[dict]:
+        """Every outlet of the catalogue, with what we know about it (who owns it, how it is funded, the
+        independence score) and what we measured on its articles. For the « Les médias » page."""
+        measured = {r["id"]: r for r in self.outlets_table()}
+        removed = Counter(r["source_id"] for r in self.db.query("SELECT source_id FROM removed"))
+        n_topics = self.db.query("SELECT COUNT(*) AS n FROM topics")[0]["n"] or 0
+        out = []
+        for sid, s in self.engine.source_map().items():
+            if sid.startswith("googlenews"):
+                continue
+            ind = s.get("independence") or {}
+            owners = ((s.get("owners") or {}).get("ultimate")) or []
+            m = measured.get(sid, {})
+            out.append({
+                "id": sid, "name": s.get("name"), "site": s.get("site"), "camp": s.get("camp"),
+                "country": s.get("country"), "scope": s.get("scope"), "lang": s.get("lang"),
+                "paywall": s.get("paywall"), "enabled": bool(s.get("enabled")), "trust": s.get("trust"),
+                "funding": (s.get("funding") or {}).get("model"),
+                "owner": owners[0]["name"] if owners else None,
+                "owner_kind": owners[0]["kind"] if owners else None,
+                "owners": [o["name"] for o in owners],
+                "score": ind.get("score"), "confidence": ind.get("confidence"),
+                "articles": m.get("articles", 0), "original_share": m.get("original_share"),
+                "copied_from": m.get("copied_from", 0), "wire_credit": m.get("wire_credit", 0),
+                "median_delay_min": m.get("median_delay_min"), "title_changes": m.get("title_changes", 0),
+                "topics": m.get("topics", 0),
+                "coverage": round(m["topics"] / n_topics, 3) if m.get("topics") and n_topics else None,
+                "removed": removed.get(sid, 0),
+            })
+        out.sort(key=lambda x: (-x["articles"], x["name"] or ""))
         return out
 
 

@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.17.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.18.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -200,6 +200,11 @@ kept past the retention period while it is followed.
 
 The **Explore** tab (`#/explore`) groups the analysis pages, all computed without AI:
 
+- **Outlets** (`#/media`, also in the More menu): the benchmark of every outlet in the catalogue, in one sortable,
+  filterable table (search, kind, country, followed or all): country, kind, reach, ultimate owner and what it is,
+  funding, paywall, independence score, your stars, then what was measured over the period (articles, share of own
+  texts, texts copied by others, agency credits, median delay, share of stories covered, changed headlines, removed
+  articles). CSV export. An outlet's page (`#/source/<id>`) adds the full ownership chain and how the score is computed.
 - **Trends** (`#/trends`): articles per hour for each story over 24 hours, with the stories rising (last 3 hours
   compared with the 9 before), fading, and most covered.
 - **People in the news** (`#/people`): names found in headlines and summaries over 48 hours, with the share of

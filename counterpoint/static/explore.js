@@ -17,7 +17,7 @@ export function viewExplore(el) {
   const card = (href, k) => `<a class="ex-card" href="${href}"><b>${esc(t("ex." + k))}</b><span>${esc(t("ex." + k + ".help"))}</span></a>`;
   el.innerHTML = `<h2 class="section-title">${esc(t("ex.title"))}</h2>
     <div class="ex-grid">
-      ${card("#/trends", "trends")}${card("#/people", "people")}${card("#/words", "words")}${card("#/agenda", "agenda")}
+      ${card("#/media", "media")}${card("#/trends", "trends")}${card("#/people", "people")}${card("#/words", "words")}${card("#/agenda", "agenda")}
       ${card("#/diet", "diet")}${card("#/removed", "removed")}${card("#/blindspots", "blindspots")}${card("#/behind", "behind")}${card("#/archive", "archive")}
     </div>`;
 }

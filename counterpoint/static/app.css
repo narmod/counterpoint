@@ -756,3 +756,29 @@ table.outlets td:not(:first-child), table.outlets th:not(:first-child) { text-al
 .inv-refine { border: 1px solid var(--rule, #c9bfae); border-left: 4px solid var(--ink, #1c1a16); padding: 10px 14px; margin: 12px 0; }
 .inv-refine p { margin: 0 0 8px; } .inv-refine div { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 @media (max-width: 760px) { body.panel-open .masthead { z-index: 45; } }
+
+/* « Les médias » */
+.md-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.md-filters input[type=search] { flex: 1 1 200px; }
+.md-summary { margin: 4px 0 8px; }
+.md-table tr.groups th { font: 700 10px/1 var(--sans); letter-spacing: .1em; color: var(--ink-3); border-bottom: 1px solid var(--rule); text-align: center; }
+.md-table tr.groups th + th { border-left: 1px solid var(--rule); }
+.md-table tr.off td { opacity: .55; }
+.md-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.md-table .score { font-size: 12px; }
+.who-pays { margin: 14px 0 6px; }
+.who-pays .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 10px; font: 14px/1.4 var(--sans); }
+.who-pays dt { color: var(--ink-3); }
+.who-pays dd { margin: 0; }
+.who-pays .chain { font: 13px/1.5 var(--sans); }
+table.outlets.md-table th, table.outlets.md-table td:not(.num) { text-align: left; white-space: normal; }
+table.outlets.md-table td.num { text-align: right; }
+.md-table td:first-child { min-width: 9em; }
+@media (max-width: 760px) {
+  .md-table th:nth-child(3), .md-table td:nth-child(3) { display: table-cell; }
+  .md-table { font-size: 13px; }
+  .md-table td:first-child, .md-table th:first-child { position: sticky; left: 0; background: var(--paper, #f6f1e7); z-index: 1; }
+  .md-table td:first-child { min-width: 7.5em; }
+}
+body.is-wide .view { max-width: 1560px; }
+table.outlets.md-table td.nw { white-space: nowrap; }

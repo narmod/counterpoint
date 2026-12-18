@@ -1,6 +1,6 @@
 // Behind the news: copies of the same text, headlines changed after publication, outlets compared,
 // and one outlet's page. No AI: computed from the articles collected.
-import { api, esc, t, ago, state, safeUrl } from "./app.js";
+import { api, esc, t, ago, state, safeUrl, countryName } from "./app.js";
 
 let fq = () => "";
 
@@ -86,6 +86,25 @@ export async function viewBehind(el, args, filterQuery) {
 }
 
 // ---------- one outlet ----------
+function whoPays(src) {
+  const ind = src.independence || {};
+  const o = src.owners || {};
+  const chain = (o.chain || []).map((c) => `<li>${esc(c.owner)} → ${esc(c.owned)}${c.share != null ? ` <span class="meta">${c.share} %</span>` : ""}${c.kind ? ` <span class="meta">· ${esc(t("md.kind." + c.kind))}</span>` : ""}</li>`).join("");
+  const facts = [
+    [t("md.col.country"), src.country ? countryName(src.country) : t("md.intl")],
+    [t("md.col.scope"), src.scope ? t("scope." + src.scope) : "–"],
+    [t("md.col.funding"), src.funding?.model ? t("md.fund." + src.funding.model) : "–"],
+    [t("md.col.paywall"), t("paywall." + (src.paywall || "unknown"))],
+    [t("md.col.score"), ind.score != null ? `${ind.score} / 100 · ${t("score.confidence." + ind.confidence)}` : "–"],
+  ];
+  return `<section class="who-pays"><h3 class="bs-h plain">${esc(t("md.whopays"))}</h3>
+    <dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    ${(o.ultimate || []).length ? `<p><b>${esc(t("score.owners"))}</b> : ${o.ultimate.map((u) => `${esc(u.name)} <span class="meta">(${esc(t("md.kind." + u.kind))}${u.share < 1 ? `, ${Math.round(u.share * 100)} %` : ""})</span>`).join(", ")}</p>` : `<p class="meta">${esc(t("md.noowner.long"))}</p>`}
+    ${chain ? `<details><summary>${esc(t("md.chain"))}</summary><ul class="chain">${chain}</ul>${o.credit ? `<p class="meta">${esc(o.credit)}</p>` : ""}</details>` : ""}
+    ${(ind.reasons || []).length ? `<details><summary>${esc(t("md.reasons"))}</summary><ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))}${typeof r.value === "number" && (r.key.startsWith("owner") || r.key === "press_aid") ? ` <b>${r.value}</b>` : ""}</li>`).join("")}</ul></details>` : ""}
+  </section>`;
+}
+
 export async function viewSource(el, id) {
   const s = await api(`sources/${encodeURIComponent(id)}/stats`);
   const src = s.source;
@@ -93,10 +112,11 @@ export async function viewSource(el, id) {
   const themes = (s.themes || []).filter((x) => x.share || x.others).slice(0, 11);
   const maxShare = Math.max(0.01, ...themes.map((x) => Math.max(x.share, x.others)));
   const maxH = Math.max(1, ...(s.hours || []));
-  el.innerHTML = `<a class="back" href="#/behind/outlets">← ${esc(t("bh.title"))}</a>
+  el.innerHTML = `<a class="back" href="#/media">← ${esc(t("md.title"))}</a>
     <div class="kicker" style="margin-top:12px">${esc(t("camp." + (src.camp || "mainstream")))}</div>
     <h1 class="src-title">${esc(src.name)} ${src.independence ? `<button class="score" data-score="${esc(src.id)}">${src.independence.score}</button>` : ""}</h1>
     <p class="meta"><a href="${safeUrl(src.site)}" target="_blank" rel="noopener">${esc((src.site || "").replace(/^https?:\/\//, ""))} ↗</a> · ${esc(t("bh.src.window", { d: s.days }))}</p>
+    ${whoPays(src)}
     ${!s.articles ? `<p class="empty">${esc(t("bh.src.empty"))}</p>` : `
     <div class="kpis">
       <div><b>${s.articles}</b><span>${esc(t("bh.src.articles", { n: s.per_day }))}</span></div>

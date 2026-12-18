@@ -646,7 +646,7 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, arg] = hash.split("/");
   const name = page || "today";
-  const navName = ["trends", "people", "person", "words", "agenda", "diet", "removed", "blindspots", "behind", "archive", "source"].includes(name) ? "explore" : name;
+  const navName = ["trends", "people", "person", "words", "agenda", "diet", "removed", "blindspots", "behind", "archive", "source", "media"].includes(name) ? "explore" : name;
   document.querySelectorAll("#mainnav a, #tabbar [data-route], #more-sheet a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   const inMore = ["latest", "watch", "sports", "saved", "sources", "settings", "admin", "story"].includes(navName);
   $("#tab-more").classList.toggle("active", inMore);
@@ -655,7 +655,7 @@ async function route() {
   const filtered = ["today", "latest", "blindspots", "behind", "summary"].includes(name);
   $("#filters").classList.toggle("hidden", !filtered);
   $("#filter-btn").style.visibility = filtered ? "" : "hidden";
-  document.body.classList.toggle("is-wide", name === "investigate");
+  document.body.classList.toggle("is-wide", name === "investigate" || name === "media");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
   const view = $("#view");
@@ -673,6 +673,7 @@ async function route() {
     else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1), filterQuery);
     else if (name === "source") await (await import("./behind.js")).viewSource(view, decodeURIComponent(arg));
     else if (name === "explore") (await import("./explore.js")).viewExplore(view);
+    else if (name === "media") await (await import("./media.js")).viewMedia(view);
     else if (name === "trends") await (await import("./explore.js")).viewTrends(view);
     else if (name === "people") await (await import("./explore.js")).viewPeople(view);
     else if (name === "person") await (await import("./explore.js")).viewPerson(view, decodeURIComponent(arg || ""));
