@@ -5,6 +5,8 @@ services:
     image: ghcr.io/narmod/counterpoint:latest
     container_name: counterpoint
     restart: unless-stopped
+    # NAS shared folders usually belong to an admin account: run as root so the app can write in /data.
+    user: "0:0"
     ports:
       - "8780:8780"
     volumes:
