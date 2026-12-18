@@ -540,3 +540,23 @@ h3.by-country { font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transfo
 .souts li .meta { margin-left: auto; }
 .story aside h5 { margin: 12px 0 2px; text-transform: uppercase; font-size: 12px; letter-spacing: .04em; color: var(--ink-2); }
 @media (max-width: 800px) { .story-grid { grid-template-columns: 1fr; } }
+
+/* ---------- installable app (PWA) ---------- */
+.offline-bar { position: sticky; top: 0; z-index: 30; margin: 0; padding: 6px 14px; text-align: center;
+  font: 13px var(--sans); background: var(--ink); color: var(--paper); }
+.app-box { margin: 26px 0 0; padding: 14px 18px; border: 1px solid var(--rule); border-radius: var(--radius); max-width: 640px; }
+.app-box legend { font: 600 13px var(--sans); text-transform: uppercase; letter-spacing: .06em; padding: 0 6px; }
+.app-box p { margin: 6px 0; }
+.install-only { display: none; }
+body.can-install .install-only { display: block; }
+body.standalone .masthead { padding-top: max(10px, env(safe-area-inset-top)); }
+body.standalone .colophon { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (max-width: 760px) {
+  /* one swipeable line of sections instead of three wrapped lines */
+  .mainnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    justify-content: flex-start; padding-bottom: 2px; }
+  .mainnav::-webkit-scrollbar { display: none; }
+  .mainnav a { white-space: nowrap; flex: 0 0 auto; padding: 8px 2px; }
+  body.standalone .masthead { position: sticky; top: 0; z-index: 20; background: var(--paper); }
+  body.standalone .tagline { display: none; }
+}

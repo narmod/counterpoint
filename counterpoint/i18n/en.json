@@ -514,5 +514,19 @@
   "ai.hint.story": "The AI tells how the story evolved, where it stands, and how coverage shifted.",
   "ai.changes": "What changed",
   "ai.coverage": "How coverage shifted",
-  "ai.next": "What to watch"
+  "ai.next": "What to watch",
+  "pwa.title": "App on your phone",
+  "pwa.install": "Install Counterpoint",
+  "pwa.installed": "Counterpoint is installed",
+  "pwa.isInstalled": "Counterpoint is installed on this device and opens like an app.",
+  "pwa.ios": "On iPhone or iPad: in Safari, tap Share, then “Add to Home Screen”.",
+  "pwa.android": "On Android: in Chrome, open the ⋮ menu, then “Install app” or “Add to Home screen”. On a computer: install icon in the address bar.",
+  "pwa.prepare": "Prepare for offline reading",
+  "pwa.prepare.help": "Keeps today's topics and your saved articles on this device. Pages you already opened also stay readable without a network.",
+  "pwa.preparing": "Downloading {n} pages for offline reading…",
+  "pwa.prepared": "Offline: {n} of {total} pages kept on this device",
+  "pwa.noHttps": "Offline reading needs a secure address (https). With http://, the home-screen icon works, but only on your home network.",
+  "pwa.offline": "Offline: showing the copy kept on this device",
+  "pwa.offlineSince": "Offline: copy from {when}",
+  "pwa.notStored": "Not available offline: this page has not been opened on this device yet."
 }

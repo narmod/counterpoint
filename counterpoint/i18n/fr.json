@@ -514,5 +514,19 @@
   "ai.hint.story": "L'IA raconte comment le sujet a évolué, où il en est, et comment la couverture a changé.",
   "ai.changes": "Ce qui a changé",
   "ai.coverage": "Évolution de la couverture",
-  "ai.next": "À surveiller"
+  "ai.next": "À surveiller",
+  "pwa.title": "Application sur le téléphone",
+  "pwa.install": "Installer Counterpoint",
+  "pwa.installed": "Counterpoint est installé",
+  "pwa.isInstalled": "Counterpoint est installé sur cet appareil et s'ouvre comme une application.",
+  "pwa.ios": "Sur iPhone ou iPad : dans Safari, touchez le bouton Partager puis « Sur l'écran d'accueil ».",
+  "pwa.android": "Sur Android : dans Chrome, ouvrez le menu ⋮ puis « Installer l'application » ou « Ajouter à l'écran d'accueil ». Sur ordinateur : icône d'installation dans la barre d'adresse.",
+  "pwa.prepare": "Préparer la lecture hors ligne",
+  "pwa.prepare.help": "Garde sur cet appareil les sujets du jour et vos articles sauvegardés. Les pages déjà ouvertes restent aussi lisibles sans réseau.",
+  "pwa.preparing": "Téléchargement de {n} pages pour la lecture hors ligne…",
+  "pwa.prepared": "Hors ligne : {n} pages sur {total} gardées sur l'appareil",
+  "pwa.noHttps": "La lecture hors ligne demande une adresse sécurisée (https). Avec http://, l'icône sur l'écran d'accueil fonctionne, mais il faut le réseau de la maison.",
+  "pwa.offline": "Hors ligne : affichage de la copie gardée sur l'appareil",
+  "pwa.offlineSince": "Hors ligne : copie du {when}",
+  "pwa.notStored": "Pas disponible hors ligne : cette page n'a pas encore été ouverte sur cet appareil."
 }

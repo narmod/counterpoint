@@ -23,9 +23,24 @@ export async function api(path, opts = {}) {
     headers: { "Content-Type": "application/json" }, ...opts,
     body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
   });
+  if (!opts.method || opts.method === "GET") offlineCopy(res.headers.get("X-Counterpoint-Offline"));
+  if (res.status === 503 && res.headers.get("X-Counterpoint-Offline")) throw new Error(t("pwa.notStored"));
   if (!res.ok) throw new Error((await res.text()) || res.statusText);
   return res.json();
 }
+// banner shown while the pages come from the copy kept on the phone
+function offlineCopy(flag) {
+  const bar = document.getElementById("offline");
+  if (!bar) return;
+  if (!flag && navigator.onLine) { bar.hidden = true; return; }
+  const when = flag && flag !== "1" && flag !== "none" ? new Date(flag) : null;
+  bar.textContent = when && !isNaN(when)
+    ? t("pwa.offlineSince", { when: when.toLocaleString(state.lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) })
+    : t("pwa.offline");
+  bar.hidden = false;
+}
+window.addEventListener("offline", () => offlineCopy("1"));
+window.addEventListener("online", () => offlineCopy(null));
 export function ago(ts) {
   const s = Date.now() / 1000 - ts;
   if (s < 90) return t("time.now");
@@ -427,7 +442,8 @@ async function viewSettings(el) {
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="translate" ${translateOn() ? "checked" : ""}> ${esc(t("settings.translate"))}</label>
     <label>${esc(t("settings.excluded"))}<textarea name="excluded">${esc((s.excluded_words || []).join("\n"))}</textarea>
       <span class="help">${esc(t("settings.excluded.help"))}</span></label>
-    <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>`;
+    <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>${appSection()}`;
+  wireAppSection(el);
   const form = $("#settings");
   let homeTown = s.home;
   form.radius_km.addEventListener("input", (e) => ($("#rv").textContent = e.target.value + " km"));
@@ -461,6 +477,52 @@ async function viewSettings(el) {
   });
 }
 
+// ---------- installable app (PWA) ----------
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; document.body.classList.add("can-install"); });
+window.addEventListener("appinstalled", () => { installPrompt = null; document.body.classList.remove("can-install"); toast(t("pwa.installed")); });
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+if (standalone()) document.body.classList.add("standalone");
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type === "prefetched") toast(t("pwa.prepared", { n: e.data.n, total: e.data.total }));
+  });
+}
+// ask the service worker to fetch and keep these pages (no-op without one)
+function keepOffline(urls) {
+  navigator.serviceWorker?.controller?.postMessage({ type: "prefetch", urls });
+}
+async function prepareOffline() {
+  const urls = ["api/settings", "api/sources", "api/languages", `api/i18n/${state.lang}`, "api/favorites",
+    "api/topics?limit=25&" + filterQuery(), "api/articles?limit=40&offset=0&sort=date&min_score=0&" + filterQuery()];
+  const topics = await api("topics?limit=25&" + filterQuery()).catch(() => []);
+  for (const tp of topics.slice(0, 20)) urls.push("api/topics/" + tp.id);
+  const saved = await api("favorites").catch(() => []);
+  for (const a of saved.slice(0, 40)) urls.push(`api/articles/${a.id}/read`);
+  keepOffline(urls);
+  toast(t("pwa.preparing", { n: urls.length }));
+}
+function appSection() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const sw = "serviceWorker" in navigator && window.isSecureContext;
+  let how;
+  if (standalone()) how = t("pwa.isInstalled");
+  else if (ios) how = t("pwa.ios");
+  else how = t("pwa.android");
+  return `<fieldset class="app-box"><legend>${esc(t("pwa.title"))}</legend>
+    <p>${esc(how)}</p>
+    <p class="install-only"><button class="btn" type="button" id="install">${esc(t("pwa.install"))}</button></p>
+    ${sw
+      ? `<p><button class="btn" type="button" id="prep-offline">${esc(t("pwa.prepare"))}</button></p>
+         <p class="help">${esc(t("pwa.prepare.help"))}</p>`
+      : `<p class="help">${esc(t("pwa.noHttps"))}</p>`}</fieldset>`;
+}
+function wireAppSection(el) {
+  $("#install", el)?.addEventListener("click", async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; document.body.classList.remove("can-install"); } });
+  $("#prep-offline", el)?.addEventListener("click", prepareOffline);
+}
+
 // ---------- score dialog ----------
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-score]");
@@ -492,7 +554,7 @@ document.addEventListener("click", async (e) => {
   const on = b.getAttribute("aria-pressed") !== "true";
   await api("favorites/" + b.dataset.fav, { method: on ? "POST" : "DELETE" });
   b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆";
-  if (on) toast(t("article.saved"));
+  if (on) { toast(t("article.saved")); keepOffline([`api/articles/${b.dataset.fav}/read`]); }
 });
 
 // ---------- status ----------

@@ -9,7 +9,11 @@
   <meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="static/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="static/icon.svg">
+  <link rel="apple-touch-icon" href="static/icons/apple-touch-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Counterpoint">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="static/app.css">
 </head>
 <body>
@@ -37,6 +41,7 @@
     </div>
   </header>
 
+  <div id="offline" class="offline-bar" hidden></div>
   <main id="view" class="view" aria-live="polite"></main>
 
   <footer class="colophon">

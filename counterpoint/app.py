@@ -12,7 +12,7 @@ from pathlib import Path
 import hmac
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
@@ -857,6 +857,13 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/sw.js")
+def service_worker():
+    """At the root so it may serve the whole app; the version renews its stored copy of the interface."""
+    js = (STATIC / "sw.js").read_text("utf-8").replace("__VERSION__", __version__)
+    return Response(js, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/manifest.webmanifest")
