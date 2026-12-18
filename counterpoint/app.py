@@ -23,6 +23,8 @@ from .fetcher import discover
 from . import reader, sports
 from .investigate import Investigations
 from .translate import ENGINES as TRANSLATE_ENGINES, Translator
+from .ai import ENGINES as AI_ENGINES, DEFAULT_MODELS as AI_MODELS, AIError, Analyst
+from .watch import Watches
 from .geo import distance_km
 from .text import fold
 
@@ -36,6 +38,8 @@ I18N = Path(__file__).parent / "i18n"
 engine = Engine(DATA_DIR)
 translator = Translator(engine.db, lambda: engine.settings)
 investigations = Investigations(engine, translator)
+analyst = Analyst(engine.db, lambda: engine.settings)
+watches = Watches(engine)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
 USER_SETTINGS = ("language", "country", "sports", "home", "radius_km", "excluded_words", "show_paywalled")
 ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
@@ -47,6 +51,9 @@ async def _scheduler():
         try:
             result = await engine.refresh()
             log.info("refresh: %s", result)
+            cfg = engine.settings.get("notify") or {}
+            if cfg.get("url"):
+                await watches.notify(cfg, cfg.get("base_url") or "")
         except Exception:
             log.exception("refresh failed")
         await asyncio.sleep(max(5, int(engine.settings["refresh_minutes"])) * 60)
@@ -83,7 +90,8 @@ async def no_stale_interface(request, call_next):
 @app.get("/api/status")
 def status():
     return {"version": __version__, **engine.status(),
-            "translator": translator.config["engine"], "translator_error": translator.last_error}
+            "translator": translator.config["engine"], "translator_error": translator.last_error,
+            "ai": analyst.public_status()}
 
 
 @app.get("/api/i18n/{lang}")
@@ -539,6 +547,166 @@ def admin_put_settings(body: dict = Body(...)):
     engine.update_settings(patch)
     engine.rebuild_topics()
     return admin_settings()
+
+
+# -- AI analysis ---------------------------------------------------------------------------
+def _lang() -> str:
+    return engine.settings.get("language") or "en"
+
+
+async def _analyse(kind: str, ref, material: str, refresh: bool, lang: str | None):
+    try:
+        return await analyst.analyse(kind, str(ref), material, (lang or _lang())[:5], refresh=refresh)
+    except AIError as exc:
+        raise HTTPException(503, str(exc))
+
+
+@app.get("/api/ai")
+def ai_status():
+    return analyst.public_status()
+
+
+@app.get("/api/topics/{topic_id}/ai")
+def topic_ai_cached(topic_id: int):
+    return analyst.cached("topic", str(topic_id)) or {}
+
+
+@app.post("/api/topics/{topic_id}/ai")
+async def topic_ai(topic_id: int, refresh: bool = False, lang: str | None = None):
+    t = engine.topic(topic_id)
+    if not t:
+        raise HTTPException(404)
+    return await _analyse("topic", topic_id, analyst.topic_input(t), refresh, lang)
+
+
+@app.get("/api/investigations/{inv_id}/ai")
+def investigation_ai_cached(inv_id: int):
+    return analyst.cached("investigation", str(inv_id)) or {}
+
+
+@app.post("/api/investigations/{inv_id}/ai")
+async def investigation_ai(inv_id: int, refresh: bool = False, lang: str | None = None):
+    inv = investigations.get(inv_id)
+    if not inv or inv.get("status") == "running":
+        raise HTTPException(404 if not inv else 409)
+    return await _analyse("investigation", inv_id, analyst.investigation_input(inv), refresh, lang)
+
+
+@app.get("/api/brief")
+def brief_cached():
+    return analyst.cached("brief", "today") or {}
+
+
+@app.post("/api/brief")
+async def brief(refresh: bool = False, lang: str | None = None):
+    tops = engine.topics(limit=10)
+    if not tops:
+        raise HTTPException(404)
+    return await _analyse("brief", "today", analyst.brief_input(tops), refresh, lang)
+
+
+@app.get("/api/admin/ai", dependencies=[Depends(admin_auth)])
+def admin_ai():
+    cfg = analyst.config
+    return {**cfg, "key": "", "has_key": bool(cfg.get("key")), "engines": AI_ENGINES, "models": AI_MODELS,
+            "enabled": analyst.enabled, "last_error": analyst.last_error}
+
+
+@app.put("/api/admin/ai", dependencies=[Depends(admin_auth)])
+def admin_put_ai(body: dict = Body(...)):
+    cfg = dict(engine.settings.get("ai") or {})
+    if body.get("engine") in AI_ENGINES:
+        if body["engine"] != cfg.get("engine"):
+            cfg["model"] = ""            # another engine: back to its default model unless one is given
+        cfg["engine"] = body["engine"]
+    for k in ("model", "url"):
+        if k in body and body[k] is not None:
+            cfg[k] = str(body[k] or "").strip()[:200]
+    if body.get("key"):
+        cfg["key"] = str(body["key"]).strip()[:300]
+    if body.get("clear_key"):
+        cfg["key"] = ""
+    engine.update_settings({"ai": cfg})
+    return admin_ai()
+
+
+@app.post("/api/admin/ai/check", dependencies=[Depends(admin_auth)])
+async def admin_check_ai():
+    return await analyst.check()
+
+
+@app.get("/api/admin/notify", dependencies=[Depends(admin_auth)])
+def admin_notify():
+    return {"kind": "ntfy", "url": "", "base_url": "", **(engine.settings.get("notify") or {})}
+
+
+@app.put("/api/admin/notify", dependencies=[Depends(admin_auth)])
+def admin_put_notify(body: dict = Body(...)):
+    cfg = {"kind": body.get("kind") if body.get("kind") in ("ntfy", "json") else "ntfy"}
+    for k in ("url", "base_url"):
+        v = str(body.get(k) or "").strip()[:300]
+        if v and not v.startswith(("http://", "https://")):
+            _bad(ValueError(f"{k}: http(s) URL expected"))
+        cfg[k] = v
+    engine.update_settings({"notify": cfg})
+    return admin_notify()
+
+
+@app.post("/api/admin/notify/test", dependencies=[Depends(admin_auth)])
+async def admin_test_notify():
+    import httpx
+    cfg = engine.settings.get("notify") or {}
+    if not cfg.get("url"):
+        _bad(ValueError("no notification URL"))
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            if cfg.get("kind", "ntfy") == "ntfy":
+                r = await client.post(cfg["url"], content="Test".encode(), params={"title": "Counterpoint"})
+            else:
+                r = await client.post(cfg["url"], json={"title": "Counterpoint", "message": "Test", "count": 0})
+        r.raise_for_status()
+    except httpx.HTTPError as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]}
+    return {"ok": True}
+
+
+# -- alerts --------------------------------------------------------------------------------
+@app.get("/api/watches")
+def list_watches():
+    return watches.list()
+
+
+@app.get("/api/watches/unread")
+def watches_unread():
+    return {"new": watches.unread()}
+
+
+@app.post("/api/watches")
+def create_watch(body: dict = Body(...)):
+    try:
+        return watches.create(body.get("query", ""), bool(body.get("notify")))
+    except ValueError as exc:
+        _bad(exc)
+
+
+@app.get("/api/watches/{watch_id}")
+def get_watch(watch_id: int, seen: bool = True):
+    w = watches.get(watch_id, mark_seen=seen)
+    if not w:
+        raise HTTPException(404)
+    return w
+
+
+@app.put("/api/watches/{watch_id}")
+def update_watch(watch_id: int, body: dict = Body(...)):
+    watches.update(watch_id, body)
+    return {"ok": True}
+
+
+@app.delete("/api/watches/{watch_id}")
+def delete_watch(watch_id: int):
+    watches.delete(watch_id)
+    return {"ok": True}
 
 
 @app.get("/api/admin/translator", dependencies=[Depends(admin_auth)])

@@ -143,9 +143,10 @@ async function viewToday(el) {
   const topics = await api("topics?limit=25&" + filterQuery());
   if (!topics.length) { el.innerHTML = `<p class="empty">${esc(t("today.empty"))}</p>`; return; }
   const [lead, ...rest] = topics;
-  el.innerHTML = `<h2 class="section-title">${esc(t("today.title"))}<small>${esc(zoneLabel(state.zone))}${state.theme ? " · " + esc(t("theme." + state.theme)) : ""}</small></h2>
+  el.innerHTML = `<div id="ai-brief"></div><h2 class="section-title">${esc(t("today.title"))}<small>${esc(zoneLabel(state.zone))}${state.theme ? " · " + esc(t("theme." + state.theme)) : ""}</small></h2>
     <div class="front">${storyBlock(lead, true)}<div class="side">${rest.slice(0, 3).map((x) => storyBlock(x)).join("")}</div></div>
     <div class="columns">${rest.slice(3).map((x) => storyBlock(x)).join("")}</div>`;
+  if (!state.zone && !state.theme) import("./ai.js").then((m) => m.aiBox($("#ai-brief"), "brief", "brief"));
 }
 
 async function viewTopic(el, id) {
@@ -172,6 +173,7 @@ async function viewTopic(el, id) {
           <div class="meta">${esc(t("topic.words.independent"))}</div><div class="tags">${(words.independent || []).map((w) => `<span class="tag i">${esc(w)}</span>`).join("")}</div>` : ""}
       </div>
     </div>
+    <div id="ai-topic"></div>
     <div class="sides" id="sides" style="--cols:2">
       <section class="side-col mainstream"><h3>${esc(t("camp.mainstream"))}</h3>
         ${tp.mainstream.map((a) => `<div id="a${a.id}">${articleCard(a)}</div>`).join("") || `<p class="empty">${esc(t("topic.none"))}</p>`}</section>
@@ -180,6 +182,7 @@ async function viewTopic(el, id) {
     </div>
     ${tp.silent_sources?.length ? `<p class="silent">${esc(t("topic.silent"))} : ${tp.silent_sources.map(esc).join(", ")}</p>` : ""}`;
   loadAbroad(id);
+  import("./ai.js").then((m) => m.aiBox($("#ai-topic"), "topic", "topics/" + id));
 }
 
 async function loadAbroad(id) {
@@ -514,6 +517,7 @@ async function route() {
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
+    else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
     else await viewToday(view);
@@ -534,5 +538,8 @@ window.addEventListener("hashchange", route);
   renderFilters();
   renderStatus();
   setInterval(renderStatus, 60000);
+  const badge = () => import("./ai.js").then((m) => m.refreshBadge());
+  badge();
+  setInterval(badge, 300000);
   route();
 })();

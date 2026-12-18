@@ -42,7 +42,7 @@ export async function viewAdmin(el, tab = "sources") {
   if (!auth.ok) return askPassword(el, tab, auth.required);
   el.innerHTML = `<div class="admin">
     <h2 class="section-title">${esc(t("admin.title"))}<small>${esc(t("admin.subtitle"))}</small></h2>
-    <nav class="admin-tabs">${["sources", "settings", "scale", "translator", "backup"].map((k) =>
+    <nav class="admin-tabs">${["sources", "settings", "scale", "translator", "ai", "notify", "backup"].map((k) =>
       `<a href="#/admin/${k}" class="${k === tab ? "active" : ""}">${esc(t("admin.tab." + k))}</a>`).join("")}</nav>
     <div id="admin-body">${'<div class="skeleton"></div>'}</div></div>`;
   const body = $("#admin-body");
@@ -51,6 +51,8 @@ export async function viewAdmin(el, tab = "sources") {
     else if (tab === "scale") await tabScale(body);
     else if (tab === "backup") tabBackup(body);
     else if (tab === "translator") await tabTranslator(body);
+    else if (tab === "ai") await tabAI(body);
+    else if (tab === "notify") await tabNotify(body);
     else await tabSources(body);
   } catch (err) {
     body.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
@@ -348,6 +350,69 @@ function tabBackup(body) {
 }
 
 // ---------------------------------------------------------------- translation engine
+async function tabAI(body) {
+  const c = await aapi("ai");
+  body.innerHTML = `<form class="form" id="aif">
+    <div><h4>${esc(t("admin.ai.title"))}</h4><p class="meta">${esc(t("admin.ai.help"))}</p></div>
+    ${field(t("admin.ai.engine"), `<select name="engine">${c.engines.map((e) => opt(e, c.engine, t("admin.ai.e." + e))).join("")}</select>`)}
+    <div data-for="mistral claude ollama">${field(t("admin.ai.model"), input("model", c.model), t("admin.ai.model.help"))}</div>
+    <div data-for="ollama">${field(t("admin.ai.url"), input("url", c.url, "url"))}</div>
+    <div data-for="mistral claude">${field(t("admin.tr.key"), input("key", "", "password", 'autocomplete="off"'),
+      c.has_key ? t("admin.tr.key.keep") : t("admin.ai.key.where"))}
+      ${c.has_key ? `<label class="check"><input type="checkbox" name="clear_key"> ${esc(t("admin.tr.key.clear"))}</label>` : ""}</div>
+    <p class="meta">${esc(t("admin.ai.privacy"))}</p>
+    ${c.last_error ? `<p class="meta">${esc(t("admin.tr.last_error"))} ${esc(c.last_error)}</p>` : ""}
+    <div class="row"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      <button class="btn ghost" type="button" id="aitest">${esc(t("admin.tr.test"))}</button> <span id="aires" class="meta"></span></div>
+  </form>`;
+  const form = $("#aif");
+  const sync = () => form.querySelectorAll("[data-for]").forEach((d) =>
+    d.classList.toggle("hidden", !d.dataset.for.split(" ").includes(form.engine.value)));
+  form.engine.onchange = () => { form.model.value = c.models[form.engine.value] || ""; sync(); };
+  sync();
+  const save = async () => aapi("ai", { method: "PUT", body: {
+    engine: form.engine.value, model: form.model.value, url: form.url.value, key: form.key.value,
+    clear_key: form.clear_key?.checked || false } });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await save(); toast(t("admin.tr.saved")); tabAI(body); } catch (err) { toast(err.message); }
+  };
+  $("#aitest").onclick = async () => {
+    $("#aires").textContent = "…";
+    try {
+      await save();
+      const r = await aapi("ai/check", { method: "POST" });
+      $("#aires").textContent = r.ok ? t("admin.ai.ok", { s: r.seconds, model: r.model }) : "⚠ " + r.error;
+    } catch (err) { $("#aires").textContent = "⚠ " + err.message; }
+  };
+}
+
+async function tabNotify(body) {
+  const c = await aapi("notify");
+  body.innerHTML = `<form class="form" id="nf">
+    <div><h4>${esc(t("admin.nt.title"))}</h4><p class="meta">${esc(t("admin.nt.help"))}</p></div>
+    ${field(t("admin.nt.kind"), `<select name="kind">${["ntfy", "json"].map((k) => opt(k, c.kind, t("admin.nt.k." + k))).join("")}</select>`)}
+    ${field(t("admin.nt.url"), input("url", c.url, "url", 'placeholder="https://ntfy.sh/mon-sujet-secret"'), t("admin.nt.url.help"))}
+    ${field(t("admin.nt.base"), input("base_url", c.base_url || location.origin, "url"), t("admin.nt.base.help"))}
+    <div class="row"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      <button class="btn ghost" type="button" id="nttest">${esc(t("admin.tr.test"))}</button> <span id="ntres" class="meta"></span></div>
+  </form>`;
+  const form = $("#nf");
+  const save = () => aapi("notify", { method: "PUT", body: { kind: form.kind.value, url: form.url.value, base_url: form.base_url.value } });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await save(); toast(t("admin.tr.saved")); } catch (err) { toast(err.message); }
+  };
+  $("#nttest").onclick = async () => {
+    $("#ntres").textContent = "…";
+    try {
+      await save();
+      const r = await aapi("notify/test", { method: "POST" });
+      $("#ntres").textContent = r.ok ? t("admin.nt.ok") : "⚠ " + r.error;
+    } catch (err) { $("#ntres").textContent = "⚠ " + err.message; }
+  };
+}
+
 async function tabTranslator(body) {
   const c = await aapi("translator");
   body.innerHTML = `<form class="form" id="trf">

@@ -112,3 +112,16 @@ Scores marked ≈ are estimates waiting for published figures. Found a mistake? 
 ## Licence
 
 AGPL-3.0. Ownership data © Le Monde diplomatique & Acrimed; commune data © Etalab (Licence Ouverte).
+
+## AI analysis (optional)
+
+Off by default: Counterpoint's own digest needs no AI. In **Admin › AI**, choose an engine and paste a key:
+Mistral AI, Anthropic's Claude, or a local Ollama server (nothing leaves home). The AI then writes, on demand,
+the analysis of a story (consensus, divergences between mainstream and independent outlets, angles, open
+questions), the synthesis of an investigation, and today's brief. Answers are cached in the database.
+
+## Alerts
+
+**Alerts** (`#/watch`) are saved keyword searches checked after every refresh, with a count of new articles.
+Alerts marked 🔔 push a notification after each refresh: set an [ntfy](https://ntfy.sh) topic or a JSON webhook
+(Home Assistant `/api/webhook/<id>`, n8n…) in **Admin › Notifications**.

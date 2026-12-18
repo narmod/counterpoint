@@ -170,6 +170,7 @@ function renderResult(el, inv) {
     </div>
     <details class="inv-how"><summary>${esc(t("inv.how", { n: inv.found, s: inv.seconds }))}</summary>${stepsHtml(inv.steps)}</details>
     ${inv.context ? contextCard(inv.context) : ""}
+    <div id="inv-ai"></div>
     <div class="inv-timeline" id="inv-tl">${timeline(inv)}</div>
     <div class="inv-legend">${GROUPS.filter((g) => inv.groups[g]).map((g) =>
       `<button class="chip g-${g}" data-group="${g}"><span class="gdot ${g}"></span>${esc(t("inv.g." + g))} · ${inv.groups[g]}</button>`).join("")}</div>
@@ -177,6 +178,7 @@ function renderResult(el, inv) {
       `<a href="javascript:void 0" data-tab="${k}">${esc(t("inv.tab." + k))}</a>`).join("")}</nav>
     <div id="inv-body"></div></div>`;
 
+  import("./ai.js").then((m) => m.aiBox($("#inv-ai", el), "investigation", "investigations/" + inv.id));
   const draw = () => {
     el.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === view.tab));
     el.querySelectorAll("[data-group]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.group === view.group));

@@ -46,6 +46,8 @@ DEFAULT_SETTINGS = {
     "min_sources": 2,            # a topic needs at least this many different outlets
     "scoring": {},               # overrides of the independence scale (see scoring.default_params)
     "translator": {},            # {"engine", "url", "key", "region"}, see translate.py
+    "ai": {},                    # {"engine", "model", "key", "url"}, see ai.py (off by default)
+    "notify": {},                # {"kind": "ntfy"|"json", "url", "base_url"}: alert notifications, see watch.py
     "sports": {"leagues": ["soccer/fra.1"], "teams": []},   # followed competitions and teams
 }
 
@@ -288,8 +290,9 @@ class Engine:
 
     def export_config(self) -> dict:
         settings = dict(self.settings)
-        if settings.get("translator"):   # never put a key in a file that may be shared
-            settings["translator"] = {**settings["translator"], "key": ""}
+        for k in ("translator", "ai"):   # never put a key in a file that may be shared
+            if settings.get(k):
+                settings[k] = {**settings[k], "key": ""}
         return {"counterpoint_config": 1, "settings": settings,
                 "source_prefs": self.db.get("source_prefs") or {},
                 "source_overrides": self.db.get("source_overrides") or {},
@@ -299,9 +302,10 @@ class Engine:
         if cfg.get("counterpoint_config") != 1:
             raise ValueError("not a Counterpoint configuration file")
         settings = {k: v for k, v in (cfg.get("settings") or {}).items() if k in DEFAULT_SETTINGS}
-        tr = settings.get("translator")
-        if isinstance(tr, dict) and not tr.get("key"):   # exports carry no key: keep the one in place
-            tr["key"] = (self.settings.get("translator") or {}).get("key", "")
+        for k in ("translator", "ai"):
+            cur = settings.get(k)
+            if isinstance(cur, dict) and not cur.get("key"):   # exports carry no key: keep the one in place
+                cur["key"] = (self.settings.get(k) or {}).get("key", "")
         self.db.put("settings", {**DEFAULT_SETTINGS, **settings})
         for key in ("source_prefs", "source_overrides", "custom_sources"):
             if key in cfg:
