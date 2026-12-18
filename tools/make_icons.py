@@ -1,36 +1,41 @@
-"""Draw the PNG app icons (same design as static/icon.svg). Run: python tools/make_icons.py"""
+"""App icons and favicon from the mascot (tools/mascot-source.png). Run: python tools/make_icons.py"""
 from pathlib import Path
-from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent.parent / "counterpoint" / "static" / "icons"
-PAPER, BLUE, OCHRE = "#f6f1e7", "#2f4b7c", "#b5651d"
+from PIL import Image
 
-
-def draw(size, corner=True, inset=1.0, opaque=False):
-    s = 4  # supersampling
-    W = 512 * s
-    img = Image.new("RGBA", (W, W), PAPER if opaque or not corner else (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    if corner:
-        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=96 * s, fill=PAPER)
-    off = (1 - inset) * 256
-
-    def R(x, y, w, h, r, fill):
-        k = s * inset
-        x0, y0 = (off + x * inset) * s, (off + y * inset) * s
-        d.rounded_rectangle([x0, y0, x0 + w * k, y0 + h * k], radius=r * k, fill=fill)
-
-    R(96, 120, 140, 272, 10, BLUE)
-    R(276, 120, 140, 272, 10, OCHRE)
-    for x in (118, 298):
-        R(x, 150, 96, 14, 7, PAPER); R(x, 182, 72, 10, 5, PAPER)
-        R(x, 206, 96, 10, 5, PAPER); R(x, 230, 84, 10, 5, PAPER)
-    return img.resize((size, size), Image.LANCZOS)
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "tools" / "mascot-source.png"
+STATIC = ROOT / "counterpoint" / "static"
+OUT = STATIC / "icons"
+PAPER = (246, 241, 231, 255)
 
 
-OUT.mkdir(exist_ok=True)
-draw(192).save(OUT / "icon-192.png")
-draw(512).save(OUT / "icon-512.png")
-draw(512, corner=False, inset=0.8, opaque=True).save(OUT / "maskable-512.png")
-draw(180, corner=False, opaque=True).convert("RGB").save(OUT / "apple-touch-180.png")
-print("ok")
+def trimmed() -> Image.Image:
+    im = Image.open(SRC).convert("RGBA")
+    return im.crop(im.getbbox())
+
+
+def on_paper(im: Image.Image, size: int, scale: float, rounded: bool = False) -> Image.Image:
+    """The mascot centred on a paper square (opaque: iOS and Android masks)."""
+    bg = Image.new("RGBA", (size, size), PAPER)
+    m = im.resize((int(size * scale), int(size * scale)), Image.LANCZOS)
+    bg.alpha_composite(m, ((size - m.width) // 2, (size - m.height) // 2))
+    return bg
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    im = trimmed()
+    im.resize((512, 512), Image.LANCZOS).save(STATIC / "mascot.png", optimize=True)
+    im.resize((160, 160), Image.LANCZOS).save(STATIC / "mascot-160.png", optimize=True)
+    for size in (192, 512):
+        im.resize((size, size), Image.LANCZOS).save(OUT / f"icon-{size}.png", optimize=True)
+    on_paper(im, 512, 0.78).save(OUT / "maskable-512.png", optimize=True)      # safe zone: 80 % circle
+    on_paper(im, 180, 0.92).convert("RGB").save(OUT / "apple-touch-180.png", optimize=True)
+    im.resize((32, 32), Image.LANCZOS).save(OUT / "favicon-32.png", optimize=True)
+    im.save(STATIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    print("icons written")
+
+
+if __name__ == "__main__":
+    main()

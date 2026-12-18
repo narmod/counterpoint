@@ -8,7 +8,7 @@ const MAX_DATA = 600;
 const SHELL_FILES = [
   "./", "manifest.webmanifest", "api/languages",
   "static/app.css", "static/app.js", "static/ai.js", "static/admin.js", "static/investigate.js",
-  "static/sports.js", "static/story.js", "static/blindspots.js", "static/behind.js", "static/digest.js", "static/explore.js", "static/icon.svg",
+  "static/sports.js", "static/story.js", "static/blindspots.js", "static/behind.js", "static/digest.js", "static/explore.js", "static/favicon.ico", "static/mascot-160.png",
   "static/icons/icon-192.png", "static/icons/icon-512.png", "static/icons/apple-touch-180.png",
 ];
 // never kept: admin, live status, anything with side effects or secrets

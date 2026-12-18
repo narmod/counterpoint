@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.15.1** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.15.2** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
