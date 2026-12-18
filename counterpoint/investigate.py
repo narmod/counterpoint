@@ -474,8 +474,8 @@ class Investigation:
         out = []
         for t in topics:
             members = [self.items[i] for i in t.article_ids]
-            if len(members) < 2:
-                continue
+            if len({m.get("domain") or m["source_name"] for m in members}) < 2:
+                continue   # an "event" told by one outlet only is just a series of its articles
             members.sort(key=lambda it: it["published"])
             # headline: the member closest to the others (most shared words), preferring the interface language
             bag = Counter()
