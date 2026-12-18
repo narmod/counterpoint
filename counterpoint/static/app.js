@@ -162,7 +162,8 @@ async function viewTopic(el, id) {
       <div class="kicker" style="margin-top:12px">${esc((tp.themes || []).map((x) => t("theme." + x)).join(" · "))}</div>
       <h1>${esc(tp.title)}</h1>
       <div class="meta">${esc(t("topic.sources", { n: tp.source_count }))} · ${esc(t("topic.articles", { n: tp.article_count }))} · ${ago(tp.last_ts)}</div>
-      <div style="max-width:420px">${balance(tp)}</div></div>
+      <div style="max-width:420px">${balance(tp)}</div>
+      <div id="follow" class="follow"></div></div>
     <div class="digest">
       <div><h4>${esc(t("topic.summary"))}</h4><ol>${sumItems}</ol><p class="note">${esc(t("topic.summary.note"))}</p></div>
       <div>
@@ -183,6 +184,22 @@ async function viewTopic(el, id) {
     ${tp.silent_sources?.length ? `<p class="silent">${esc(t("topic.silent"))} : ${tp.silent_sources.map(esc).join(", ")}</p>` : ""}`;
   loadAbroad(id);
   import("./ai.js").then((m) => m.aiBox($("#ai-topic"), "topic", "topics/" + id));
+  followButton(id);
+}
+
+async function followButton(id) {
+  const box = $("#follow");
+  const { story } = await api(`topics/${id}/follow`).catch(() => ({}));
+  if (story) {
+    box.innerHTML = `<a class="btn ghost" href="#/story/${story}">★ ${esc(t("story.following"))}</a>`;
+    return;
+  }
+  box.innerHTML = `<button class="btn ghost" title="${esc(t("story.follow.help"))}">☆ ${esc(t("story.follow"))}</button>`;
+  box.querySelector("button").onclick = async () => {
+    const r = await api(`topics/${id}/follow`, { method: "POST" });
+    toast(t("story.followed.toast"));
+    location.hash = "#/story/" + r.id;
+  };
 }
 
 async function loadAbroad(id) {
@@ -517,6 +534,7 @@ async function route() {
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
+    else if (name === "story") await (await import("./story.js")).viewStory(view, arg);
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));

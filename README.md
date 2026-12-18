@@ -126,3 +126,11 @@ questions), the synthesis of an investigation, and today's brief. Answers are ca
 **Alerts** (`#/watch`) are saved keyword searches checked after every refresh, with a count of new articles.
 Alerts marked 🔔 push a notification after each refresh: set an [ntfy](https://ntfy.sh) topic or a JSON webhook
 (Home Assistant `/api/webhook/<id>`, n8n…) in **Admin › Notifications**.
+
+## Followed stories
+
+On a story page, **Follow this story** keeps it over days and weeks, even after it leaves the front page. After
+every refresh it takes in the topics that continue it (shared articles) and new articles that use its key words.
+Its page (`#/story/<id>`) shows the timeline day by day with the names that appear, which outlets still cover it
+and which stopped, an optional AI account of how it evolved, and notifications like alerts. Its articles are
+kept past the retention period while it is followed.

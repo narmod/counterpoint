@@ -403,8 +403,11 @@ class Engine:
 
     def _purge(self) -> None:
         limit = time.time() - self.settings["retention_days"] * 86400
-        self.db.execute("DELETE FROM articles WHERE published < ? AND id NOT IN (SELECT article_id FROM favorites)",
-                        (limit,))
+        # followed stories keep their articles as long as they are followed (see story.py)
+        self.db.execute("CREATE TABLE IF NOT EXISTS story_articles (story_id INTEGER, article_id INTEGER, added REAL, "
+                        "how TEXT, PRIMARY KEY (story_id, article_id))")
+        self.db.execute("DELETE FROM articles WHERE published < ? AND id NOT IN (SELECT article_id FROM favorites) "
+                        "AND id NOT IN (SELECT article_id FROM story_articles)", (limit,))
         self.db.execute("DELETE FROM article_text WHERE article_id NOT IN (SELECT id FROM articles)")
 
     # -- topics -----------------------------------------------------------------------

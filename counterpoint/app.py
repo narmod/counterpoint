@@ -24,7 +24,8 @@ from . import reader, sports
 from .investigate import Investigations
 from .translate import ENGINES as TRANSLATE_ENGINES, Translator
 from .ai import ENGINES as AI_ENGINES, DEFAULT_MODELS as AI_MODELS, DEFAULT_URLS as AI_URLS, AIError, Analyst
-from .watch import Watches
+from .watch import Watches, push as push_notifications
+from .story import Stories
 from .geo import distance_km
 from .text import fold
 
@@ -40,6 +41,7 @@ translator = Translator(engine.db, lambda: engine.settings)
 investigations = Investigations(engine, translator)
 analyst = Analyst(engine.db, lambda: engine.settings)
 watches = Watches(engine)
+stories = Stories(engine)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
 USER_SETTINGS = ("language", "country", "sports", "home", "radius_km", "excluded_words", "show_paywalled")
 ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
@@ -51,9 +53,14 @@ async def _scheduler():
         try:
             result = await engine.refresh()
             log.info("refresh: %s", result)
+            grown = stories.grow()
+            if grown:
+                log.info("followed stories: %s", grown)
             cfg = engine.settings.get("notify") or {}
             if cfg.get("url"):
-                await watches.notify(cfg, cfg.get("base_url") or "")
+                due = watches.due() + [{"title": s["title"], "path": f"story/{s['id']}", "articles": s["articles"]}
+                                       for s in stories.notifications()]
+                await push_notifications(cfg, due)
         except Exception:
             log.exception("refresh failed")
         await asyncio.sleep(max(5, int(engine.settings["refresh_minutes"])) * 60)
@@ -679,6 +686,60 @@ async def admin_test_notify():
     return {"ok": True}
 
 
+# -- followed stories ----------------------------------------------------------------------
+@app.get("/api/stories")
+def list_stories():
+    return stories.list()
+
+
+@app.post("/api/topics/{topic_id}/follow")
+def follow_topic(topic_id: int):
+    try:
+        return stories.follow(topic_id)
+    except LookupError:
+        raise HTTPException(404)
+    except ValueError as exc:
+        _bad(exc)
+
+
+@app.get("/api/topics/{topic_id}/follow")
+def topic_followed(topic_id: int):
+    return {"story": stories.following(topic_id)}
+
+
+@app.get("/api/stories/{story_id}")
+def get_story(story_id: int, seen: bool = True):
+    s = stories.get(story_id, mark_seen=seen)
+    if not s:
+        raise HTTPException(404)
+    return s
+
+
+@app.put("/api/stories/{story_id}")
+def update_story(story_id: int, body: dict = Body(...)):
+    stories.update(body, story_id)
+    return {"ok": True}
+
+
+@app.delete("/api/stories/{story_id}")
+def delete_story(story_id: int):
+    stories.unfollow(story_id)
+    return {"ok": True}
+
+
+@app.get("/api/stories/{story_id}/ai")
+def story_ai_cached(story_id: int):
+    return analyst.cached("story", str(story_id)) or {}
+
+
+@app.post("/api/stories/{story_id}/ai")
+async def story_ai(story_id: int, refresh: bool = False, lang: str | None = None):
+    s = stories.get(story_id, mark_seen=False)
+    if not s:
+        raise HTTPException(404)
+    return await _analyse("story", story_id, analyst.story_input(s), refresh, lang)
+
+
 # -- alerts --------------------------------------------------------------------------------
 @app.get("/api/watches")
 def list_watches():
@@ -687,7 +748,7 @@ def list_watches():
 
 @app.get("/api/watches/unread")
 def watches_unread():
-    return {"new": watches.unread()}
+    return {"new": watches.unread() + stories.unread()}
 
 
 @app.post("/api/watches")

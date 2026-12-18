@@ -44,7 +44,15 @@ function renderBrief(r) {
     `<li><a href="#/topic/${Number(x.topic_id)}"><b>${esc(x.headline)}</b></a> ${cite(x.text)}</li>`).join("")}</ol>`;
 }
 
-const RENDER = { topic: renderTopic, investigation: renderInvestigation, brief: renderBrief };
+function renderStory(r) {
+  return `<div class="ai-sum">${cite(r.summary)}</div>
+    ${r.changes?.length ? `<h5>${esc(t("ai.changes"))}</h5><ul class="ai-tl">${r.changes.map((x) =>
+      `<li><b>${esc(x.date)}</b> ${cite(x.change)}</li>`).join("")}</ul>` : ""}
+    ${r.coverage ? `<h5>${esc(t("ai.coverage"))}</h5><p>${cite(r.coverage)}</p>` : ""}
+    ${r.next?.length ? `<h5>${esc(t("ai.next"))}</h5>${list(r.next)}` : ""}`;
+}
+
+const RENDER = { topic: renderTopic, investigation: renderInvestigation, brief: renderBrief, story: renderStory };
 
 /** Fill box with the AI analysis of path ("topics/12", "investigations/3", "brief"), on demand. */
 export async function aiBox(box, kind, path, { title = t("ai.title." + kind) } = {}) {
@@ -80,9 +88,14 @@ export async function aiBox(box, kind, path, { title = t("ai.title." + kind) } =
 // ---------------------------------------------------------------- alerts
 export async function viewWatch(el, args = []) {
   if (args[0]) return viewOne(el, Number(args[0]));
-  const ws = await api("watches");
+  const [ws, ss] = await Promise.all([api("watches"), api("stories")]);
   el.innerHTML = `<div class="form wide watch">
-    <h2 class="section-title">${esc(t("watch.title"))}<small>${esc(t("watch.sub"))}</small></h2>
+    <h2 class="section-title">${esc(t("story.followed"))}<small>${esc(t("story.followed.sub"))}</small></h2>
+    <div class="watch-list">${ss.map((s) => `<div class="watch-row">
+      <a href="#/story/${s.id}"><b>${esc(s.title)}</b> ${s.new ? `<span class="badge">${s.new}</span>` : ""}</a>
+      <span class="meta">${esc(t("story.count", { n: s.total, o: s.outlets }))} · ${esc(t("story.last"))} ${ago(s.last_ts)}</span>
+      <span></span><span></span></div>`).join("") || `<p class="empty">${esc(t("story.none"))}</p>`}</div>
+    <h2 class="section-title" style="margin-top:28px">${esc(t("watch.title"))}<small>${esc(t("watch.sub"))}</small></h2>
     <form id="wf" class="row"><input name="q" placeholder="${esc(t("watch.placeholder"))}" required style="flex:1">
       <label class="check"><input type="checkbox" name="notify"> ${esc(t("watch.notify"))}</label>
       <button class="btn">${esc(t("watch.add"))}</button></form>

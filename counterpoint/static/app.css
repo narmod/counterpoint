@@ -522,3 +522,21 @@ h3.by-country { font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transfo
 .watch-art.new { background: linear-gradient(90deg, rgba(179,38,30,.06), transparent); }
 .watch-art .badge { margin-right: 6px; }
 @media (max-width: 700px) { .watch-row { grid-template-columns: 1fr auto auto; } .watch-row .meta { grid-column: 1 / -1; } }
+
+/* ---------------------------------------------------------------- followed stories */
+.follow { margin-top: 12px; }
+.story-actions { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+.story-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 32px; margin-top: 10px; }
+.sday { border-top: 1px solid var(--rule); padding: 10px 0; }
+.sday-h { display: flex; align-items: center; gap: 10px; text-transform: capitalize; }
+.sbar { flex: 1; display: flex; height: 6px; background: var(--paper-2); max-width: 260px; }
+.sbar i { display: block; height: 100%; } .sbar i.m { background: var(--main); } .sbar i.i { background: var(--indie); }
+.sday ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.sday li { padding: 3px 0 3px 10px; border-left: 3px solid var(--main); margin: 4px 0; }
+.sday li.independent { border-left-color: var(--indie); }
+.sday .tag { font-size: 11px; }
+.souts { list-style: none; padding: 0; margin: 4px 0 12px; }
+.souts li { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+.souts li .meta { margin-left: auto; }
+.story aside h5 { margin: 12px 0 2px; text-transform: uppercase; font-size: 12px; letter-spacing: .04em; color: var(--ink-2); }
+@media (max-width: 800px) { .story-grid { grid-template-columns: 1fr; } }

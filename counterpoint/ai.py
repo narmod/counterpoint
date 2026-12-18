@@ -84,6 +84,20 @@ SCHEMAS = {
         "required": ["summary", "key_points", "timeline", "contradictions", "foreign_view", "questions"],
         "additionalProperties": False,
     },
+    "story": {
+        "type": "object",
+        "properties": {
+            "summary": {"type": "string", "description": "where the story stands now, 4-6 sentences"},
+            "changes": {"type": "array", "items": {
+                "type": "object", "properties": {"date": {"type": "string"}, "change": {"type": "string"}},
+                "required": ["date", "change"], "additionalProperties": False},
+                "description": "how the story evolved, oldest first: new facts, turns, corrections"},
+            "coverage": {"type": "string", "description": "who kept covering it, who dropped it, how angles shifted"},
+            "next": {"type": "array", "items": {"type": "string"}, "description": "what to watch for next"},
+        },
+        "required": ["summary", "changes", "coverage", "next"],
+        "additionalProperties": False,
+    },
     "brief": {
         "type": "object",
         "properties": {
@@ -103,6 +117,8 @@ TASKS = {
     "topic": "Analyse how these outlets cover this story. Compare mainstream and independent coverage.",
     "investigation": "Write the synthesis of this investigation file: what is known, the timeline, "
                      "contradictions between sources, the foreign press view, and open questions.",
+    "story": "This story has been followed over several days. Explain how it evolved: what changed day by day, "
+             "where it stands now, and how coverage by mainstream and independent outlets shifted.",
     "brief": "Write today's brief: the most important stories below, one item each (keep their topic_id), "
              "most important first, noting where outlets disagree.",
 }
@@ -198,6 +214,19 @@ class Analyst:
             lines += [line(arts[i]) for i in (ev.get("articles") or [])[:6] if i in arts]
         if not inv.get("events"):
             lines += [line(a) for a in sorted(arts.values(), key=lambda a: a.get("published") or 0)[-60:]]
+        return "\n".join(lines)
+
+    @staticmethod
+    def story_input(story: dict) -> str:
+        lines = [f"Story: {story.get('title')}", ""]
+        for day in sorted(story.get("timeline") or [], key=lambda d: d["day"])[-21:]:
+            lines.append(f"== {day['day']} ({day['count']} articles: {day['mainstream']} mainstream, "
+                         f"{day['independent']} independent) ==")
+            for a in day["articles"][:8]:
+                lines.append(f"- [{a.get('source_name')}, {a.get('camp')}] {_clip(a.get('title'), 200)}")
+        stopped = [o["name"] for o in story.get("outlets") or [] if o["status"] == "dropped"]
+        if stopped:
+            lines.append("\nOutlets that stopped covering it: " + ", ".join(stopped[:15]))
         return "\n".join(lines)
 
     @staticmethod

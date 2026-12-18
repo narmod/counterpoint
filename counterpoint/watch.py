@@ -93,38 +93,46 @@ class Watches:
         return sum(w["new"] for w in self.list())
 
     # -- notifications ------------------------------------------------------------------------
-    async def notify(self, cfg: dict, base_url: str = "") -> int:
-        """Push the articles that arrived since the last notification, for alerts with notifications on."""
-        url = (cfg or {}).get("url") or ""
-        if not url.startswith(("http://", "https://")):
-            return 0
+    def due(self) -> list[dict]:
+        """Alerts with notifications on and articles fetched since the last push (marked as pushed)."""
         watches = self.db.query("SELECT * FROM watches WHERE notify=1")
         if not watches:
-            return 0
-        recent, sent = self._recent(), 0
-        async with httpx.AsyncClient(timeout=15) as client:
-            for w in watches:
-                fresh = [a for a in self._match(w, recent) if a["fetched"] > (w["notified_ts"] or 0)]
-                now = time.time()
-                self.db.execute("UPDATE watches SET notified_ts=? WHERE id=?", (now, w["id"]))
-                if not fresh:
-                    continue
-                title = f"Counterpoint · {w['query']} : {len(fresh)}"
-                lines = [f"• {a['title']} ({a.get('source_name')})" for a in fresh[:5]]
-                link = f"{base_url.rstrip('/')}/#/watch/{w['id']}" if base_url else ""
-                try:
-                    if (cfg.get("kind") or "ntfy") == "ntfy":
-                        params = {"title": title, "tags": "newspaper"}   # query parameters: UTF-8 safe
-                        if link:
-                            params["click"] = link
-                        r = await client.post(url, content="\n".join(lines).encode(), params=params)
-                    else:
-                        r = await client.post(url, json={"title": title, "message": "\n".join(lines), "url": link,
-                                                         "query": w["query"], "count": len(fresh),
-                                                         "articles": [{"title": a["title"], "url": a["url"],
-                                                                       "source": a.get("source_name")} for a in fresh[:10]]})
-                    r.raise_for_status()
-                    sent += 1
-                except httpx.HTTPError as exc:
-                    log.warning("alert notification failed: %s", exc)
-        return sent
+            return []
+        recent, out, now = self._recent(), [], time.time()
+        for w in watches:
+            fresh = [a for a in self._match(w, recent) if a["fetched"] > (w["notified_ts"] or 0)]
+            self.db.execute("UPDATE watches SET notified_ts=? WHERE id=?", (now, w["id"]))
+            if fresh:
+                out.append({"title": w["query"], "path": f"watch/{w['id']}", "articles": fresh})
+        return out
+
+
+async def push(cfg: dict, items: list[dict]) -> int:
+    """Send one notification per item ({"title", "path", "articles"}) to ntfy or a JSON webhook."""
+    url = (cfg or {}).get("url") or ""
+    if not url.startswith(("http://", "https://")) or not items:
+        return 0
+    base = (cfg.get("base_url") or "").rstrip("/")
+    sent = 0
+    async with httpx.AsyncClient(timeout=15) as client:
+        for it in items:
+            fresh = it["articles"]
+            title = f"Counterpoint · {it['title'][:80]} : {len(fresh)}"
+            lines = [f"• {a['title']} ({a.get('source_name')})" for a in fresh[:5]]
+            link = f"{base}/#/{it['path']}" if base else ""
+            try:
+                if (cfg.get("kind") or "ntfy") == "ntfy":
+                    params = {"title": title, "tags": "newspaper"}   # query parameters: UTF-8 safe
+                    if link:
+                        params["click"] = link
+                    r = await client.post(url, content="\n".join(lines).encode(), params=params)
+                else:
+                    r = await client.post(url, json={"title": title, "message": "\n".join(lines), "url": link,
+                                                     "query": it["title"], "count": len(fresh),
+                                                     "articles": [{"title": a["title"], "url": a["url"],
+                                                                   "source": a.get("source_name")} for a in fresh[:10]]})
+                r.raise_for_status()
+                sent += 1
+            except httpx.HTTPError as exc:
+                log.warning("notification failed: %s", exc)
+    return sent
