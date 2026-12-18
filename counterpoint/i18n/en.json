@@ -590,5 +590,10 @@
   "bh.src.others": "others:",
   "bh.src.words": "Its words, more than the others",
   "bh.src.hours": "Publication hours",
-  "bh.src.ignored": "Big stories it does not cover"
+  "bh.src.ignored": "Big stories it does not cover",
+  "mark.copy": "copy of {s}",
+  "mark.copy.help": "{n} % of the text is identical to an article published earlier",
+  "mark.reprinted": "reprinted by {n} outlets",
+  "mark.wire": "{w} story",
+  "mark.changed": "Headline changed"
 }

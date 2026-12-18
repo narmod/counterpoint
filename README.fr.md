@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.11.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.11.1** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -139,6 +139,8 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   (l'ancienne version est gardée quand un flux renvoie un article connu avec un autre titre ou résumé) et
   *Médias comparés* (tableau triable). Chaque média a sa fiche (`#/source/<id>`, depuis la liste des Sources ou la
   fenêtre de la note) : thèmes comparés aux autres, grands sujets ignorés, ses mots, heures de publication, titres modifiés.
+  Ces indications suivent les articles partout dans l'appli (« copie de … », « repris par n médias », dépêche AFP,
+  « Titre modifié », nom du média cliquable), et les filtres de zone et de thème s'appliquent aussi aux Coulisses.
 - **Sports** (`#/sports`) : résultats et calendrier de la semaine, classements et fiches d'équipe des principales
   ligues, à partir des données publiques d'ESPN (sans clé). Choisissez vos équipes pour les voir en premier.
 - **IA** : *Admin › IA*, choisissez un moteur et collez une clé ; *Lister les modèles* montre ceux que votre clé

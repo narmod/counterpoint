@@ -114,15 +114,27 @@ function articleCard(a, { image = true } = {}) {
   const img = image && a.image ? `<img src="${safeUrl(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
   const place = a.commune ? `<span class="place">📍 ${esc(a.commune)}${a.distance_km != null ? ` · ${a.distance_km} km` : ""}</span>` : "";
   return `<article class="article ${img ? "with-img" : ""}">
-    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}${stars(src.trust)}
+    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${src.id ? `<a class="src-link" href="#/source/${esc(src.id)}">${esc(src.name)}</a>` : esc(src.name)}</b>${scoreBadge(src)}${stars(src.trust)}
       ${a.paywall === "full" ? `<span class="lock">${esc(t("article.paywall"))}</span>` : ""}
       <span class="meta">${ago(a.published)}</span></div>
     <h4>${articleLink(a, esc(a.title))}</h4>
     ${a.summary ? `<p>${esc(a.summary.length > 260 ? a.summary.slice(0, 257) + "…" : a.summary)}</p>` : ""}
+    ${marks(a)}
     <div class="row">${place}<span></span><button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}"
       title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button></div>
     ${img}
   </article>`;
+}
+// what "Behind the news" knows about this article: agency credit, reprint of an earlier text, changed headline
+function marks(a) {
+  const out = [];
+  const c = a.copy;
+  if (c?.copy_of) out.push(`<a class="mark copy" href="#/behind/copies" title="${esc(t("mark.copy.help", { n: Math.round((c.similarity || 0) * 100) }))}">≈ ${esc(t("mark.copy", { s: c.copy_of }))}</a>`);
+  else if (c?.reprinted) out.push(`<a class="mark reprinted" href="#/behind/copies">${esc(t("mark.reprinted", { n: c.reprinted }))}</a>`);
+  const wire = a.wire || c?.wire;
+  if (wire) out.push(`<span class="mark wire">${esc(t("mark.wire", { w: wire }))}</span>`);
+  if (a.headline_changed) out.push(`<a class="mark changed" href="#/source/${esc(a.source_id)}">${esc(t("mark.changed"))}</a>`);
+  return out.length ? `<div class="marks">${out.join("")}</div>` : "";
 }
 function balance(tp) {
   const total = tp.mainstream_count + tp.independent_count || 1;
@@ -583,7 +595,7 @@ async function route() {
   const name = page || "today";
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   document.body.classList.toggle("is-admin", name === "admin");
-  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots"].includes(name));
+  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind"].includes(name));
   document.body.classList.toggle("is-wide", name === "investigate");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
@@ -599,7 +611,7 @@ async function route() {
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
     else if (name === "story") await (await import("./story.js")).viewStory(view, arg);
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
-    else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1));
+    else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1), filterQuery);
     else if (name === "source") await (await import("./behind.js")).viewSource(view, decodeURIComponent(arg));
     else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));

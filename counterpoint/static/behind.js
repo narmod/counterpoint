@@ -2,6 +2,8 @@
 // and one outlet's page. No AI: computed from the articles collected.
 import { api, esc, t, ago, state, safeUrl } from "./app.js";
 
+let fq = () => "";
+
 const name = (id, fallback) => state.sourceMap[id]?.name || fallback || id;
 const camp = (id) => state.sourceMap[id]?.camp || "";
 const when = (ts) => new Date(ts * 1000).toLocaleString(state.lang, { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -15,7 +17,7 @@ function tabs(active) {
 }
 
 async function viewCopies(el) {
-  const groups = await api("copies");
+  const groups = await api("copies?" + fq());
   const total = groups.reduce((n, g) => n + g.articles.length - 1, 0);
   el.insertAdjacentHTML("beforeend", `<p class="intro">${esc(t("bh.copies.intro"))}</p>
     <p class="meta">${esc(t("bh.copies.count", { g: groups.length, n: total }))}</p>
@@ -39,7 +41,7 @@ function diffTitle(a, b) {
 }
 
 async function viewChanges(el, source) {
-  const rows = await api("headline-changes" + (source ? "?source=" + encodeURIComponent(source) : ""));
+  const rows = await api("headline-changes?" + (source ? "source=" + encodeURIComponent(source) : fq()));
   el.insertAdjacentHTML("beforeend", `${source ? "" : `<p class="intro">${esc(t("bh.changes.intro"))}</p>`}
     ${rows.map((r) => `<article class="change">
       <div class="meta">${outletLink(r.source_id, r.source_name)} · ${esc(t("bh.changes.published", { d: when(r.published) }))} · <a href="${safeUrl(r.url)}" target="_blank" rel="noopener">${esc(t("bh.changes.open"))} ↗</a></div>
@@ -74,7 +76,8 @@ async function viewOutlets(el) {
   });
 }
 
-export async function viewBehind(el, args) {
+export async function viewBehind(el, args, filterQuery) {
+  if (filterQuery) fq = filterQuery;
   const tab = ["copies", "changes", "outlets"].includes(args[0]) ? args[0] : "copies";
   el.innerHTML = `<h2 class="section-title">${esc(t("bh.title"))}</h2>${tabs(tab)}`;
   if (tab === "copies") await viewCopies(el);

@@ -440,19 +440,33 @@ def _names(rows, key="source_id"):
     return rows
 
 
+def _allowed(zone, theme):
+    """Article ids that pass the zone and theme filters (None: no filter)."""
+    if not zone and not theme:
+        return None
+    return {a["id"] for a in engine.articles(zone=zone, theme=theme, limit=1_000_000)}
+
+
 @app.get("/api/copies")
-def copies(hours: int = 72, source: str | None = None):
+def copies(hours: int = 72, source: str | None = None, zone: str | None = None, theme: str | None = None):
     groups = engine.insight.copies(hours=max(6, min(hours, 24 * 14)))
     if source:
         groups = [g for g in groups if any(a["source_id"] == source for a in g["articles"])]
+    allowed = _allowed(zone, theme)
+    if allowed is not None:
+        groups = [g for g in groups if any(a["id"] in allowed for a in g["articles"])]
     for g in groups:
         _names(g["articles"])
     return groups[:150]
 
 
 @app.get("/api/headline-changes")
-def headline_changes(source: str | None = None, limit: int = 100):
-    return _names(engine.insight.changes(source=source, limit=min(limit, 500)))
+def headline_changes(source: str | None = None, limit: int = 100, zone: str | None = None, theme: str | None = None):
+    rows = engine.insight.changes(source=source, limit=min(limit, 500))
+    allowed = _allowed(zone, theme)
+    if allowed is not None:
+        rows = [r for r in rows if r["article_id"] in allowed]
+    return _names(rows)
 
 
 @app.get("/api/outlets")

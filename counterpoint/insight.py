@@ -218,6 +218,21 @@ class Insight:
             self._copies = (time.time(), data)
         return data
 
+    def marks(self) -> tuple[dict, set]:
+        """For article cards everywhere: which articles reprint an earlier text (and whose), which were reprinted,
+        and which had their headline changed. Uses the cached copy groups (refreshed every 10 minutes)."""
+        smap = self.engine.source_map()
+        copies: dict[int, dict] = {}
+        for g in self.copies():
+            first = g["articles"][0]
+            first_name = smap.get(first["source_id"], {}).get("name") or first["source_id"]
+            copies[first["id"]] = {"reprinted": len(g["articles"]) - 1, "wire": g["wire"]}
+            for a in g["articles"][1:]:
+                copies[a["id"]] = {"copy_of": first_name, "copy_of_id": first["id"],
+                                   "similarity": a["similarity"], "wire": g["wire"]}
+        changed_ids = {r["article_id"] for r in self.db.query("SELECT DISTINCT article_id FROM title_changes")}
+        return copies, changed_ids
+
     # -- one outlet -----------------------------------------------------------------------------
     def source_stats(self, source_id: str) -> dict | None:
         smap = self.engine.source_map()

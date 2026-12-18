@@ -14,7 +14,7 @@ from . import cluster as clustering
 from .classify import themes_for
 from .db import DB
 from .fetcher import fetch_many
-from .insight import Insight
+from .insight import Insight, wire_of
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
 from .scoring import merge_params, score_source
@@ -506,6 +506,11 @@ class Engine:
         smap = self.source_map()
         excluded = [w.lower() for w in s.get("excluded_words") or [] if w]
         favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites")}
+        try:
+            copies, changed_ids = self.insight.marks()
+        except Exception:  # noqa: BLE001 - the marks are a bonus, never block a list
+            log.exception("article marks")
+            copies, changed_ids = {}, set()
         out = []
         for r in rows:
             src = smap.get(r["source_id"], {"camp": "mainstream", "name": "Google News"})
@@ -526,6 +531,11 @@ class Engine:
             r["score"] = (src.get("independence") or {}).get("score")
             r["trust"] = src.get("trust")
             r["favorite"] = r["id"] in favs
+            r["wire"] = wire_of(r)
+            if r["id"] in copies:
+                r["copy"] = copies[r["id"]]
+            if r["id"] in changed_ids:
+                r["headline_changed"] = True
             out.append(r)
         return out
 

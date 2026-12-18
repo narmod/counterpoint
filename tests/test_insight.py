@@ -63,3 +63,17 @@ def test_source_themes_listed_once():
     st = appmod.source_stats(src)
     names = [x["theme"] for x in st.get("themes", [])]
     assert len(names) == len(set(names))
+
+
+def test_article_cards_carry_marks():
+    sm = engine.source_map()
+    ids = [s for s, v in sm.items() if v.get("enabled")][:2]
+    now = time.time()
+    for k, sid in enumerate(ids):
+        engine._store([{"guid": f"mk-{k}", "url": f"https://x/mk{k}", "title": f"Zentravie mk {k}",
+                        "summary": WIRE + (" (AFP)" if k == 0 else ""), "image": None, "author": None,
+                        "published": now - 600 + k * 300}], sm[sid], {"url": "x"}, {})
+    engine.insight.copies(refresh=True)
+    rows = {a["guid"]: a for a in engine.articles(limit=1000) if a["guid"].startswith("mk-")}
+    assert rows["mk-0"]["wire"] == "AFP" and rows["mk-0"]["copy"]["reprinted"] == 1
+    assert rows["mk-1"]["copy"]["copy_of"] == sm[ids[0]]["name"]

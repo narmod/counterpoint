@@ -590,5 +590,10 @@
   "bh.src.others": "autres :",
   "bh.src.words": "Ses mots, plus que les autres",
   "bh.src.hours": "Heures de publication",
-  "bh.src.ignored": "Grands sujets dont il ne parle pas"
+  "bh.src.ignored": "Grands sujets dont il ne parle pas",
+  "mark.copy": "copie de {s}",
+  "mark.copy.help": "{n} % du texte est identique à un article publié avant",
+  "mark.reprinted": "repris par {n} médias",
+  "mark.wire": "Dépêche {w}",
+  "mark.changed": "Titre modifié"
 }

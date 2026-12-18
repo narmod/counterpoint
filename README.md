@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.11.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.11.1** · Licence AGPL-3.0
 
 ## What it does
 
@@ -182,6 +182,10 @@ however many articles they post. The zone and theme filters apply, and the minim
 Each outlet also has its page (`#/source/<id>`, from the Sources list or the score window): themes compared with
 the other outlets, the big stories it does not cover, the words it uses more than others, publication hours,
 and its changed headlines.
+
+The same information follows the articles everywhere in the app: each card shows *copy of …*, *reprinted by n
+outlets*, the agency credit and *Headline changed*, and the outlet's name opens its page. The zone and theme filters
+also apply to the copies and changed headlines.
 
 ### Sports
 
