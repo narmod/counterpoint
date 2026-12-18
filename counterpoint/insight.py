@@ -9,6 +9,7 @@ import statistics
 import time
 from collections import Counter, defaultdict
 
+from .registries import further_reading
 from .text import clean_html, fold, tokens, words
 
 # agencies whose name in a byline or a credit line means the text is (at least partly) theirs
@@ -250,8 +251,12 @@ class Insight:
         enabled = {s["id"] for s in smap.values() if s.get("enabled")}
         others = [a for a in all_arts if a["source_id"] != source_id and a["source_id"] in enabled]
         out = {"source": {k: src.get(k) for k in ("id", "name", "camp", "scope", "country", "site", "independence",
-                                                  "owners", "funding", "paywall", "lang", "trust", "enabled")},
+                                                  "owners", "funding", "paywall", "lang", "trust", "enabled", "state_media")},
                "days": days, "articles": len(mine), "per_day": round(len(mine) / days, 1)}
+        wd = self.engine.wikidata.data.get(source_id) or {}
+        out["further"] = further_reading(src.get("country"))
+        if wd.get("item"):
+            out["further"].insert(0, {"key": "wikidata", "url": f"https://www.wikidata.org/wiki/{wd['item']}"})
         if not mine:
             return out
 
@@ -359,6 +364,8 @@ class Insight:
                 "owner": owners[0]["name"] if owners else None,
                 "owner_kind": owners[0]["kind"] if owners else None,
                 "owners": [o["name"] for o in owners],
+                "owners_from": (s.get("owners") or {}).get("from") or ("dataset" if owners else None),
+                "state_media": (s.get("state_media") or {}).get("class"),
                 "score": ind.get("score"), "confidence": ind.get("confidence"),
                 "articles": m.get("articles", 0), "original_share": m.get("original_share"),
                 "copied_from": m.get("copied_from", 0), "wire_credit": m.get("wire_credit", 0),

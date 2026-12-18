@@ -74,6 +74,10 @@ class DB:
         self.lock = threading.RLock()
         from .users import migrate
         migrate(self)
+        cols = {r["name"] for r in self.query("PRAGMA table_info(feed_state)")}
+        for col, kind in (("quiet", "INTEGER"), ("fails", "INTEGER"), ("next_at", "REAL")):
+            if col not in cols:
+                self.execute(f"ALTER TABLE feed_state ADD COLUMN {col} {kind}")
 
     def query(self, sql: str, params: tuple | list = ()) -> list[dict]:
         with self.lock:

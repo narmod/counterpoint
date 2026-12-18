@@ -32,6 +32,9 @@ MODEL_BASE = {             # used when the revenue breakdown is not published
 # Penalty for full ownership; scaled by the share each ultimate owner effectively holds.
 OWNER_PENALTY = {"billionaire": -30, "company": -15, "state": -10, "cooperative": -8, "person": -5, "non_profit": 0}
 
+# State Media Monitor class of a public or state outlet (statemediamonitor.com): editorial independence or control
+STATE_MEDIA = {"SC": -25, "CaPu": -20, "CaPr": -15, "IP": 10, "ISF": 5, "ISFM": 5, "ISM": 5}
+
 INDEPENDENT_BONUS = 5          # outlet owned by its staff or readers (no owner in the dataset)
 PRESS_AID_POINTS_PER_MEUR = 1  # points removed per million euros of yearly press aid
 PRESS_AID_MAX = 10
@@ -40,7 +43,7 @@ PRESS_AID_MAX = 10
 def default_params() -> dict:
     """The scale, as the admin page shows and edits it."""
     return {"funding_weights": dict(FUNDING_WEIGHTS), "model_base": dict(MODEL_BASE),
-            "owner_penalty": dict(OWNER_PENALTY), "independent_bonus": INDEPENDENT_BONUS,
+            "owner_penalty": dict(OWNER_PENALTY), "state_media": dict(STATE_MEDIA), "independent_bonus": INDEPENDENT_BONUS,
             "press_aid_points_per_meur": PRESS_AID_POINTS_PER_MEUR, "press_aid_max": PRESS_AID_MAX}
 
 
@@ -98,6 +101,16 @@ def score_source(source: dict, owners: dict | None, params: dict | None = None) 
         penalty += bonus
         reasons.append({"key": "owner_independent", "value": bonus,
                         "evidence": source["ownership"].get("evidence")})
+
+    sm = source.get("state_media")
+    if isinstance(sm, dict) and sm.get("class") in p.get("state_media", {}):
+        v = round(p["state_media"][sm["class"]])
+        if v:
+            penalty += v
+            reasons.append({"key": "smm_" + sm["class"], "value": v, "entity": sm.get("entity"),
+                            "evidence": sm.get("url") or "https://statemediamonitor.com"})
+            if confidence == "low":
+                confidence = "medium"
 
     aid = funding.get("press_aid_eur")
     if isinstance(aid, (int, float)) and aid > 0:

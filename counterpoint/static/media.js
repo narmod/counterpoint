@@ -13,6 +13,7 @@ const COLS = [
   { k: "camp", nw: true, g: "who", show: (r) => `<span class="camp-dot ${esc(r.camp)}"></span>${esc(t("camp." + (r.camp || "mainstream")))}` },
   { k: "scope", nw: true, g: "who", show: (r) => esc(r.scope ? t("scope." + r.scope) : "–") },
   { k: "owner", g: "pay", show: (r) => r.owner ? `${esc(r.owner)}${r.owners.length > 1 ? ` <span class="meta">+${r.owners.length - 1}</span>` : ""}${r.owner_kind ? `<br><span class="meta">${esc(t("md.kind." + r.owner_kind))}</span>` : ""}` : `<span class="meta">${esc(t("md.noowner"))}</span>` },
+  { k: "statemedia", g: "pay", show: (r) => r.state_media ? `<span title="${esc(t("md.smm." + r.state_media))}">${esc(t("md.smm." + r.state_media))}</span>` : "" },
   { k: "funding", g: "pay", show: (r) => esc(r.funding ? t("md.fund." + r.funding) : "–") },
   { k: "paywall", nw: true, g: "pay", show: (r) => esc(t("paywall." + (r.paywall || "unknown"))) },
   { k: "score", g: "pay", num: true, show: (r) => r.score == null ? "–" : `<button class="score ${sc(r.score)}" data-score="${esc(r.id)}">${r.score}</button>` },
@@ -29,7 +30,7 @@ const COLS = [
 const GROUPS = ["who", "pay", "me", "seen"];
 
 function csv(rows) {
-  const keys = ["name", "site", "country", "camp", "scope", "lang", "owner", "owners", "owner_kind", "funding", "paywall",
+  const keys = ["name", "site", "country", "camp", "scope", "lang", "owner", "owners", "owner_kind", "funding", "state_media", "owners_from", "paywall",
     "score", "confidence", "trust", "enabled", "articles", "original_share", "copied_from", "wire_credit",
     "median_delay_min", "topics", "coverage", "title_changes", "removed"];
   const cell = (v) => { const s = Array.isArray(v) ? v.join(" ; ") : String(v ?? ""); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

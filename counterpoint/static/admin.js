@@ -299,6 +299,7 @@ async function tabScale(body) {
     ${table("model_base", "", (k) => t("score.reason.model_" + k), 1)}
     ${table("owner_penalty", "", (k) => t("admin.kind." + k), 1)}
     ${table("funding_weights", "", (k) => t("admin.share." + k), 0.05)}
+    ${d.state_media ? table("state_media", "", (k) => t("score.reason.smm_" + k), 1) : ""}
     <div class="grid4">
       ${field(t("admin.scale.independent_bonus"), input("independent_bonus", s.independent_bonus, "number", 'step="1"'), t("admin.default", { v: d.independent_bonus }))}
       ${field(t("admin.scale.press_aid_points_per_meur"), input("press_aid_points_per_meur", s.press_aid_points_per_meur, "number", 'step="0.1"'), t("admin.default", { v: d.press_aid_points_per_meur }))}

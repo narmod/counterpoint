@@ -101,7 +101,11 @@ async def fetch_feed(client: httpx.AsyncClient, url: str, etag: str | None = Non
     if r.status_code == 304:
         return {"url": url, "not_modified": True}
     if r.status_code >= 400:
-        return {"url": url, "error": f"HTTP {r.status_code}"}
+        out = {"url": url, "error": f"HTTP {r.status_code}", "status": r.status_code}
+        ra = r.headers.get("retry-after", "")
+        if ra.isdigit():
+            out["retry_after"] = int(ra)
+        return out
     meta, items = await asyncio.to_thread(parse_feed, r.content, str(r.url))
     if meta["bozo"]:
         return {"url": url, "error": "not a valid RSS/Atom feed"}
@@ -116,12 +120,26 @@ def make_client() -> httpx.AsyncClient:
                              limits=httpx.Limits(max_connections=8))
 
 
+PER_HOST = 2          # at most this many requests at once to one site
+HOST_GAP = 1.0        # seconds between two requests to the same site
+
+
 async def fetch_many(feeds: list[dict], state: dict[str, dict]) -> list[dict]:
+    """Fetch the feeds, 8 at a time overall but gently per site: 2 at once at most and a pause between two
+    requests to the same site, so that a site with many feeds (Google News…) is not hammered."""
     async with make_client() as client:
         sem = asyncio.Semaphore(8)
+        hosts: dict[str, asyncio.Semaphore] = {}
+        last: dict[str, float] = {}
 
         async def one(f):
-            async with sem:
+            host = urlparse(f["url"]).hostname or ""
+            hsem = hosts.setdefault(host, asyncio.Semaphore(PER_HOST))
+            async with hsem, sem:
+                gap = last.get(host, 0) + HOST_GAP - time.monotonic()
+                last[host] = time.monotonic() + max(0, gap)
+                if gap > 0:
+                    await asyncio.sleep(gap)
                 s = state.get(f["url"], {})
                 res = await fetch_feed(client, f["url"], s.get("etag"), s.get("modified"))
                 res["feed"] = f

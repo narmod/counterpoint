@@ -106,6 +106,7 @@ function renderForm(el, p = {}) {
     if (!body.all.trim() && !body.exact.trim() && !body.any.trim()) return toast(t("inv.need_words"));
     try {
       const r = await api("investigations", { method: "POST", body });
+      if (r.reused) sessionStorage.setItem("cp.invReused", JSON.stringify({ id: r.id, body }));
       location.hash = "#/investigate/" + r.id;
     } catch (err) { toast(err.message); }
   };
@@ -114,6 +115,20 @@ function renderForm(el, p = {}) {
 // ---------------------------------------------------------------- progress and results
 async function showInvestigation(el, id) {
   let inv = cache[id] || await api("investigations/" + id);
+  const reused = JSON.parse(sessionStorage.getItem("cp.invReused") || "null");
+  if (reused && String(reused.id) === String(id)) {
+    sessionStorage.removeItem("cp.invReused");
+    setTimeout(() => {
+      const bar = document.createElement("p");
+      bar.className = "inv-reused meta";
+      bar.innerHTML = `${esc(t("inv.reused"))} <button class="btn ghost small" type="button">${esc(t("inv.reused.force"))}</button>`;
+      bar.querySelector("button").onclick = async () => {
+        const r = await api("investigations", { method: "POST", body: { ...reused.body, force: true } });
+        location.hash = "#/investigate/" + r.id;
+      };
+      el.prepend(bar);
+    }, 0);
+  }
   if (inv.status === "running") {
     renderProgress(el, inv);
     poller = setInterval(async () => {

@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.19.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.20.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -228,7 +228,25 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
    [« Médias français, qui possède quoi ? »](https://github.com/mdiplo/Medias_francais). Le plus gros actionnaire
    à 25 % ou plus est considéré comme le contrôlant. Milliardaire −30, entreprise −15, État −10, coopérative −8,
    particulier −5, association 0, au prorata de la part détenue.
-3. Aides publiques à la presse : −1 point par million d'euros, jusqu'à −10.
+3. Médias hors de France : quand les données du Monde diplomatique ne couvrent pas un média, ses propriétaires
+   viennent de [Wikidata](https://www.wikidata.org) (propriétaire, maison mère, puis un niveau au-dessus), signalés
+   « à vérifier ». Chaque média est vérifié au plus une fois tous les 30 jours, par lots de 15, 5 s entre deux lots.
+4. Médias publics et d'État : le [State Media Monitor 2026](https://statemediamonitor.com) (CC BY 4.0, 649 médias
+   dans le monde) classe chaque média public selon son indépendance réelle vis-à-vis du gouvernement :
+   contrôlé par l'État −25, capturé −20 à −15, indépendant +5 à +10. Barème réglable dans Admin › Barème.
+5. Aides publiques à la presse : −1 point par million d'euros, jusqu'à −10.
+
+Chaque fiche média ajoute des liens « Pour aller plus loin » selon le pays : Euromedia Ownership Monitor,
+Media Pluralism Monitor (UE), Media Ownership Monitor de RSF (une vingtaine de pays).
+
+### Des requêtes sobres
+
+- Flux : 8 à la fois au plus, 2 par site, 1 s entre deux requêtes au même site, requêtes conditionnelles (ETag).
+  Un flux qui ne publie rien est relu de moins en moins souvent (jusqu'à 6 cycles d'attente). Un site qui
+  refuse (403, 429, 503) est mis en pause 30 min, puis 1 h, 2 h… jusqu'à 24 h, en respectant Retry-After.
+- GDELT : une seule file pour toute l'appli, une requête toutes les 6,5 s (plus après un refus, 4 essais),
+  période découpée en tranches de 15 jours (6 au plus) et réponses gardées 6 h en mémoire.
+- Enquêtes : une recherche identique lancée il y a moins de 6 h est réutilisée, avec un bouton « Relancer quand même ».
 
 Les notes marquées ≈ sont des estimations en attendant des chiffres publiés. Une erreur ? Ouvrez un ticket avec un lien vers la source.
 

@@ -21,6 +21,7 @@ from .removed import Removed
 from .insight import Insight, wire_of
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
+from .registries import StateMedia, Wikidata
 from .scoring import merge_params, score_source
 from .summarize import digest
 from .abroad import google_edition, home_language
@@ -77,9 +78,12 @@ class Engine:
         self.db.on_put = lambda key: self.invalidate()
         self.geo = Gazetteer(data_dir / "cache")
         self.ownership = Ownership(data_dir / "cache")
+        self.state_media = StateMedia(data_dir / "cache")
+        self.wikidata = Wikidata(data_dir / "cache")
         self.catalogue = load_catalogue()
         self.last_refresh = 0.0
         self.refreshing = False
+        self.last_skipped = 0
         self.insight = Insight(self)
         self.archive = Archive(self)
         self.explore = Explore(self)
@@ -88,7 +92,19 @@ class Engine:
     def load_reference_data(self) -> None:
         self.geo.load()
         self.ownership.load()
+        self.state_media.load()
+        self.wikidata.load()
         self.invalidate()
+
+    def refresh_registries(self) -> int:
+        """Wikidata: look up the owners of outlets the French dataset does not know, a few small batches per
+        run, each outlet once a month. Blocking (run it in a thread)."""
+        todo = [s for s in self.catalogue + (self.db.get("custom_sources") or [])
+                if not (s.get("ownership_name") and self.ownership.owners(s["ownership_name"]))]
+        n = self.wikidata.refresh(todo)
+        if n:
+            self.invalidate()
+        return n
 
     # -- settings ---------------------------------------------------------------------
     @property
@@ -140,7 +156,11 @@ class Engine:
             s["trust"] = p.get("trust")
             s["custom"] = src in custom
             owners = self.ownership.owners(s["ownership_name"]) if s.get("ownership_name") else None
+            if not owners:
+                owners = self.wikidata.owners(s)
             s["owners"] = owners
+            smm = self.state_media.match(s)
+            s["state_media"] = {k: smm[k] for k in ("id", "entity", "class", "url", "year")} if smm else None
             s["independence"] = score_source(s, owners, params)
             out.append(s)
         return out
@@ -365,9 +385,14 @@ class Engine:
                 feeds.append({**f, "source_id": s["id"]})
         feeds += self._home_feeds()
         state = {r["url"]: r for r in self.db.query("SELECT * FROM feed_state")}
+        now = time.time()
+        # feeds that rarely change, or whose site asked us to slow down, wait for their turn
+        due = [f for f in feeds if (state.get(f["url"]) or {}).get("next_at") is None or state[f["url"]]["next_at"] <= now]
+        self.last_skipped = len(feeds) - len(due)
+        feeds_all, feeds = feeds, due
         results = await fetch_many(feeds, state)
         # storing, locating and grouping take CPU time: keep the web server answering meanwhile
-        return await asyncio.to_thread(self._ingest, results, feeds, sources, state)
+        return await asyncio.to_thread(self._ingest, results, feeds_all, sources, state)
 
     def _ingest(self, results: list[dict], feeds: list[dict], sources: list[dict], state: dict) -> dict:
         smap = {s["id"]: s for s in sources}
@@ -376,17 +401,34 @@ class Engine:
                                     "camp": "mainstream"}
         new, errors = 0, 0
         now = time.time()
+        cycle = max(5, int(self.settings.get("refresh_minutes") or 20)) * 60
         for res in results:
             url = res["url"]
+            st = state.get(url) or {}
             if res.get("error"):
                 errors += 1
-                self.db.execute("INSERT INTO feed_state(url, last_error) VALUES(?, ?) "
-                                "ON CONFLICT(url) DO UPDATE SET last_error=excluded.last_error", (url, res["error"]))
+                fails = (st.get("fails") or 0) + 1
+                if res.get("status") in (403, 429, 503):      # the site refuses: leave it alone, longer each time
+                    wait = max(res.get("retry_after") or 0, min(86400, 1800 * 2 ** (fails - 1)))
+                else:
+                    wait = min(6 * 3600, cycle * 2 ** (fails - 1))
+                self.db.execute("INSERT INTO feed_state(url, last_error, fails, next_at) VALUES(?, ?, ?, ?) "
+                                "ON CONFLICT(url) DO UPDATE SET last_error=excluded.last_error, fails=excluded.fails, "
+                                "next_at=excluded.next_at", (url, res["error"], fails, now + wait - 60))
                 continue
             if res.get("not_modified"):
+                quiet = (st.get("quiet") or 0) + 1
+                self.db.execute("UPDATE feed_state SET quiet=?, fails=0, next_at=? WHERE url=?",
+                                (quiet, now + cycle * (min(6, 1 + quiet // 3) - 1), url))
                 continue
             src = smap[res["feed"]["source_id"]]
-            new += self._store(res["items"], src, res["feed"], res["meta"])
+            added = self._store(res["items"], src, res["feed"], res["meta"])
+            new += added
+            # a feed with nothing new for a while is read less often (at most every 6 refreshes); news resets it
+            quiet = 0 if added else (st.get("quiet") or 0) + 1
+            self.db.execute("INSERT INTO feed_state(url, quiet, fails, next_at) VALUES(?, ?, 0, ?) "
+                            "ON CONFLICT(url) DO UPDATE SET quiet=excluded.quiet, fails=0, next_at=excluded.next_at",
+                            (url, quiet, now + cycle * (min(6, 1 + quiet // 3) - 1)))
             self.db.execute(
                 "INSERT INTO feed_state(url, etag, modified, last_ok, last_error, last_count) VALUES(?,?,?,?,NULL,?) "
                 "ON CONFLICT(url) DO UPDATE SET etag=excluded.etag, modified=excluded.modified, "
@@ -398,7 +440,7 @@ class Engine:
         self._purge()
         self.rebuild_topics()
         self.last_refresh = now
-        return {"feeds": len(feeds), "new_articles": new, "errors": errors}
+        return {"feeds": len(feeds), "fetched": len(results), "new_articles": new, "errors": errors}
 
     def _store(self, items: list[dict], src: dict, feed: dict, meta: dict) -> int:
         home = self.settings.get("home")

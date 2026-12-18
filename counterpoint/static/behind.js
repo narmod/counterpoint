@@ -86,7 +86,7 @@ export async function viewBehind(el, args, filterQuery) {
 }
 
 // ---------- one outlet ----------
-function whoPays(src) {
+function whoPays(src, furtherList) {
   const ind = src.independence || {};
   const o = src.owners || {};
   const chain = (o.chain || []).map((c) => `<li>${esc(c.owner)} → ${esc(c.owned)}${c.share != null ? ` <span class="meta">${c.share} %</span>` : ""}${c.kind ? ` <span class="meta">· ${esc(t("md.kind." + c.kind))}</span>` : ""}</li>`).join("");
@@ -100,8 +100,11 @@ function whoPays(src) {
   return `<section class="who-pays"><h3 class="bs-h plain">${esc(t("md.whopays"))}</h3>
     <dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     ${(o.ultimate || []).length ? `<p><b>${esc(t("score.owners"))}</b> : ${o.ultimate.map((u) => `${esc(u.name)} <span class="meta">(${esc(t("md.kind." + u.kind))}${u.share < 1 ? `, ${Math.round(u.share * 100)} %` : ""})</span>`).join(", ")}</p>` : `<p class="meta">${esc(t("md.noowner.long"))}</p>`}
-    ${chain ? `<details><summary>${esc(t("md.chain"))}</summary><ul class="chain">${chain}</ul>${o.credit ? `<p class="meta">${esc(o.credit)}</p>` : ""}</details>` : ""}
-    ${(ind.reasons || []).length ? `<details><summary>${esc(t("md.reasons"))}</summary><ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))}${typeof r.value === "number" && (r.key.startsWith("owner") || r.key === "press_aid") ? ` <b>${r.value}</b>` : ""}</li>`).join("")}</ul></details>` : ""}
+    ${o.from === "wikidata" ? `<p class="meta">${esc(t("md.fromwd"))}</p>` : ""}
+    ${src.state_media ? `<p>${esc(t("md.smm", { y: src.state_media.year, c: t("md.smm." + src.state_media.class) }))} · <a href="${safeUrl(src.state_media.url)}" target="_blank" rel="noopener">${esc(src.state_media.entity)} ↗</a></p>` : ""}
+    ${chain ? `<details><summary>${esc(t("md.chain"))}</summary><ul class="chain">${chain}</ul>${o.credit ? `<p class="meta">${typeof o.credit === "object" ? (o.credit.url ? `<a href="${esc(o.credit.url)}" target="_blank" rel="noopener">${esc(o.credit.name || o.credit.url)}</a>` : esc(o.credit.name || "")) : esc(o.credit)}</p>` : ""}</details>` : ""}
+    ${(ind.reasons || []).length ? `<details><summary>${esc(t("md.reasons"))}</summary><ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))}${typeof r.value === "number" && (r.key.startsWith("owner") || r.key.startsWith("smm") || r.key === "press_aid") ? ` <b>${r.value > 0 ? "+" : ""}${r.value}</b>` : ""}</li>`).join("")}</ul></details>` : ""}
+    ${(furtherList || []).length ? `<h4>${esc(t("md.more"))}</h4><ul class="further">${furtherList.map((f) => `<li><a href="${safeUrl(f.url)}" target="_blank" rel="noopener">${esc(t("md.src." + f.key))} ↗</a></li>`).join("")}</ul>` : ""}
   </section>`;
 }
 
@@ -116,7 +119,7 @@ export async function viewSource(el, id) {
     <div class="kicker" style="margin-top:12px">${esc(t("camp." + (src.camp || "mainstream")))}</div>
     <h1 class="src-title">${esc(src.name)} ${src.independence ? `<button class="score" data-score="${esc(src.id)}">${src.independence.score}</button>` : ""}</h1>
     <p class="meta"><a href="${safeUrl(src.site)}" target="_blank" rel="noopener">${esc((src.site || "").replace(/^https?:\/\//, ""))} ↗</a> · ${esc(t("bh.src.window", { d: s.days }))}</p>
-    ${whoPays(src)}
+    ${whoPays(src, s.further)}
     ${!s.articles ? `<p class="empty">${esc(t("bh.src.empty"))}</p>` : `
     <div class="kpis">
       <div><b>${s.articles}</b><span>${esc(t("bh.src.articles", { n: s.per_day }))}</span></div>

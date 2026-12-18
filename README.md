@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.19.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.20.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -311,7 +311,25 @@ story, and today's brief. Answers are cached in the database.
    [“Médias français, qui possède quoi ?”](https://github.com/mdiplo/Medias_francais) dataset. The largest
    shareholder holding 25 % or more is considered in control. Billionaire −30, company −15, State −10,
    cooperative −8, individual −5, non-profit 0, scaled by the share held.
-3. Public press subsidies: −1 point per million euros, up to −10.
+3. Outlets outside France: when the Monde diplomatique data doesn't cover an outlet, its owners come from
+   [Wikidata](https://www.wikidata.org) (owner, parent organisation, then one level up), flagged “to be checked”.
+   Each outlet is checked at most once every 30 days, in batches of 15 with 5 s between batches.
+4. Public and state media: the [State Media Monitor 2026](https://statemediamonitor.com) (CC BY 4.0, 649 outlets
+   worldwide) rates each public outlet by its actual independence from government: state-controlled −25,
+   captured −20 to −15, independent +5 to +10. Adjustable in Admin › Scale.
+5. Public press subsidies: −1 point per million euros, up to −10.
+
+Each outlet page adds “Further reading” links by country: Euromedia Ownership Monitor, Media Pluralism Monitor (EU),
+RSF's Media Ownership Monitor (about twenty countries).
+
+### Polite fetching
+
+- Feeds: at most 8 at once, 2 per site, 1 s between two requests to the same site, conditional requests (ETag).
+  A feed that publishes nothing is read less and less often (up to 6 cycles). A site that refuses (403, 429, 503)
+  is paused 30 min, then 1 h, 2 h… up to 24 h, honouring Retry-After.
+- GDELT: one queue for the whole app, one request every 6.5 s (longer after a refusal, 4 attempts), period split
+  into 15-day slices (at most 6), answers kept 6 h in memory.
+- Investigations: an identical search run less than 6 h ago is reused, with a “Run again anyway” button.
 
 Scores marked ≈ are estimates waiting for published figures. Found a mistake? Open an issue with a link to the source.
 

@@ -41,7 +41,62 @@ log = logging.getLogger(__name__)
 
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_DAYS = 90            # GDELT DOC searches the last 3 months
-GDELT_PAUSE = 5.5
+GDELT_PAUSE = 6.5          # GDELT allows one request every 5 seconds: keep a margin
+GDELT_CHUNK_DAYS = 15      # a long period is asked in pieces (each returns at most 250 articles)
+GDELT_MAX_CHUNKS = 6
+GDELT_CACHE_S = 6 * 3600   # the same request within 6 hours is answered from memory
+
+
+class _Gdelt:
+    """One queue for the whole app: GDELT sees at most one request every GDELT_PAUSE seconds, whoever asks.
+    Answers are kept GDELT_CACHE_S, so running the same investigation again costs GDELT nothing."""
+
+    def __init__(self):
+        self.lock: asyncio.Lock | None = None
+        self.next_at = 0.0
+        self.cache: dict[tuple, tuple[float, dict]] = {}
+
+    async def get(self, client: httpx.AsyncClient, params: dict) -> tuple[dict | None, str | None]:
+        key = tuple(sorted(params.items()))
+        hit = self.cache.get(key)
+        if hit and time.time() - hit[0] < GDELT_CACHE_S:
+            return hit[1], None
+        if self.lock is None:
+            self.lock = asyncio.Lock()
+        error = None
+        for attempt in range(4):
+            async with self.lock:
+                wait = self.next_at - time.monotonic()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                try:
+                    r = await client.get(GDELT_URL, params=params)
+                except httpx.HTTPError as exc:
+                    error = type(exc).__name__
+                    r = None
+                # after a refusal, leave GDELT alone longer before the next request
+                limited = r is not None and (r.status_code == 429 or "limit requests" in r.text)
+                self.next_at = time.monotonic() + GDELT_PAUSE * (1 + 2 * attempt if limited else 1)
+            if r is None:
+                continue
+            text = r.text.strip()
+            if r.status_code == 200 and text.startswith("{"):
+                try:
+                    data = r.json()
+                except ValueError:
+                    return None, "invalid answer"
+                self.cache[key] = (time.time(), data)
+                if len(self.cache) > 300:
+                    for k in sorted(self.cache, key=lambda k: self.cache[k][0])[:100]:
+                        del self.cache[k]
+                return data, None
+            error = (text or f"HTTP {r.status_code}")[:160]
+            if not limited:
+                break   # a real error (bad query…): retrying will not help
+        return None, error
+
+
+gdelt = _Gdelt()
 GOOGLE_WINDOWS = 4         # at most this many date windows per Google edition
 DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT"]
 MAX_EDITIONS = 8
@@ -582,30 +637,27 @@ class Investigation:
             return
         if d_from > datetime.strptime(self.p["date_from"], "%Y-%m-%d").date():
             st["note"] = "3 months"
-        base = {"query": query, "mode": "ArtList", "format": "json", "maxrecords": "250",
-                "startdatetime": d_from.strftime("%Y%m%d000000"), "enddatetime": d_to.strftime("%Y%m%d235959")}
+        base = {"query": query, "mode": "ArtList", "format": "json", "maxrecords": "250"}
+        # the most relevant over the whole period, then the newest of each piece of the period
+        span = (d_to - d_from).days + 1
+        pieces = min(GDELT_MAX_CHUNKS, max(1, -(-span // GDELT_CHUNK_DAYS)))
+        step = -(-span // pieces)
+        windows = [(d_from, d_to, "HybridRel")]
+        for k in range(pieces):
+            a = d_from + timedelta(days=k * step)
+            b = min(d_to, a + timedelta(days=step - 1))
+            if a <= d_to:
+                windows.append((a, b, "DateDesc"))
+        st["pieces"] = len(windows)
         n, seen = 0, set()
-        for i, sort in enumerate(("HybridRel", "DateDesc")):
-            data = None
-            for attempt in range(3):
-                if i or attempt:
-                    await asyncio.sleep(GDELT_PAUSE * (attempt + 1))   # GDELT allows one request every 5 seconds
-                try:
-                    r = await client.get(GDELT_URL, params={**base, "sort": sort})
-                except httpx.HTTPError as exc:
-                    st["error"] = type(exc).__name__
-                    continue
-                text = r.text.strip()
-                if r.status_code == 200 and text.startswith("{"):
-                    try:
-                        data = r.json()
-                        st.pop("error", None)
-                    except ValueError:
-                        st["error"] = "invalid answer"
-                    break
-                st["error"] = (text or f"HTTP {r.status_code}")[:160]
-                if "limit requests" not in text and r.status_code != 429:
-                    break   # a real error (bad query…): retrying will not help
+        for w_from, w_to, sort in windows:
+            data, err = await gdelt.get(client, {**base, "sort": sort,
+                                                 "startdatetime": w_from.strftime("%Y%m%d000000"),
+                                                 "enddatetime": w_to.strftime("%Y%m%d235959")})
+            if err:
+                st["error"] = err
+            else:
+                st.pop("error", None)
             if data is None:
                 continue
             for a in data.get("articles") or []:
@@ -880,12 +932,32 @@ class Investigations:
         self.engine = engine
         self.translator = translator
         self.running: dict[int, Investigation] = {}
+        self.last_reused = False
         self._gate: asyncio.Semaphore | None = None   # one investigation at a time, the others wait their turn
         engine.db.execute("""CREATE TABLE IF NOT EXISTS investigations (
             id INTEGER PRIMARY KEY, created REAL, name TEXT, params TEXT, result TEXT, status TEXT)""")
 
-    def start(self, params: dict) -> int:
+    REUSE_S = 6 * 3600
+
+    def same_recent(self, p: dict) -> int | None:
+        """An identical search run less than 6 hours ago (or still running): its result is reused."""
+        want = {k: v for k, v in p.items() if k != "name"}
+        for r in self.engine.db.query("SELECT id, params, status, result IS NOT NULL AS has FROM investigations "
+                                      "WHERE created > ? ORDER BY created DESC", (time.time() - self.REUSE_S,)):
+            if r["id"] not in self.running and not (r["status"] == "done" and r["has"]):
+                continue
+            if {k: v for k, v in json.loads(r["params"]).items() if k != "name"} == want:
+                return r["id"]
+        return None
+
+    def start(self, params: dict, force: bool = False) -> int:
         p = clean_params(params, self.engine.country)
+        if not force:
+            same = self.same_recent(p)
+            if same:
+                self.last_reused = True
+                return same
+        self.last_reused = False
         name = p["name"] or describe(p)
         cur = self.engine.db.execute("INSERT INTO investigations(created, name, params, status) VALUES(?,?,?,?)",
                                      (time.time(), name, json.dumps(p, ensure_ascii=False), "running"))

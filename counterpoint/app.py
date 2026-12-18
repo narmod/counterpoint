@@ -60,6 +60,12 @@ async def _scheduler():
                 log.info("removed articles: %s", await engine.removed.check())
             except Exception:  # noqa: BLE001 - never block the refresh loop
                 log.exception("removed check")
+            try:
+                n = await asyncio.to_thread(engine.refresh_registries)
+                if n:
+                    log.info("wikidata: %d outlets looked up", n)
+            except Exception:  # noqa: BLE001
+                log.exception("wikidata")
             grown = stories.grow()
             if grown:
                 log.info("followed stories: %s", grown)
@@ -399,7 +405,8 @@ async def sports_team(sport: str, league: str, team_id: str):
 @app.post("/api/investigations")
 async def start_investigation(body: dict = Body(...)):
     try:
-        return {"id": investigations.start(body)}
+        inv_id = investigations.start(body, force=bool(body.get("force")))
+        return {"id": inv_id, "reused": investigations.last_reused}
     except ValueError as exc:
         _bad(exc)
 

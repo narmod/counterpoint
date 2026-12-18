@@ -642,7 +642,7 @@ document.addEventListener("click", (e) => {
     <div class="score-big ${cls}"><span class="big">${ind.score}</span><span class="meta"> / 100 · ${esc(t("score.confidence." + ind.confidence))}</span>
     <div class="gauge ${cls}"><span style="width:${ind.score}%"></span></div></div>
     <p class="meta">${esc(t("score.help"))}</p>
-    <ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))} <b>${r.value > 0 && r.key.startsWith("owner") ? "+" : ""}${r.key.startsWith("owner") || r.key === "press_aid" ? r.value : ""}</b>${link(r.evidence)}</li>`).join("")}</ul>
+    <ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))} <b>${r.value > 0 && (r.key.startsWith("owner") || r.key.startsWith("smm")) ? "+" : ""}${r.key.startsWith("owner") || r.key.startsWith("smm") || r.key === "press_aid" ? r.value : ""}</b>${link(r.evidence)}</li>`).join("")}</ul>
     ${s.owners?.ultimate?.length ? `<p><b>${esc(t("score.owners"))}</b> : ${s.owners.ultimate.map((o) => esc(o.name)).join(", ")}</p>` : ""}
     <p><a class="btn" href="#/source/${esc(s.id)}">${esc(t("bh.src.open"))}</a></p>
     <p class="meta"><a href="https://github.com/narmod/counterpoint/issues/new?title=${encodeURIComponent("Score: " + s.name)}" target="_blank" rel="noopener">${esc(t("score.report"))} ↗</a></p>`;
