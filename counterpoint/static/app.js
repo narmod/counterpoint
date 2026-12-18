@@ -514,6 +514,7 @@ async function route() {
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
+    else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
     else await viewToday(view);
   } catch (err) {

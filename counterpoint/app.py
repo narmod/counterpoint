@@ -20,7 +20,7 @@ from .abroad import seen_from_abroad
 from .core import DEFAULT_SETTINGS, Engine
 from .scoring import default_params
 from .fetcher import discover
-from . import reader
+from . import reader, sports
 from .investigate import Investigations
 from .translate import ENGINES as TRANSLATE_ENGINES, Translator
 from .geo import distance_km
@@ -37,7 +37,7 @@ engine = Engine(DATA_DIR)
 translator = Translator(engine.db, lambda: engine.settings)
 investigations = Investigations(engine, translator)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
-USER_SETTINGS = ("language", "country", "home", "radius_km", "excluded_words", "show_paywalled")
+USER_SETTINGS = ("language", "country", "sports", "home", "radius_km", "excluded_words", "show_paywalled")
 ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
                      "min_sources")
 
@@ -116,6 +116,8 @@ def put_settings(patch: dict = Body(...)):
         h["dept_name"] = engine.geo.department_name(h.get("dept"))
         h["region_name"] = engine.geo.region_name(h.get("region"))
         patch["home"] = h
+    if "sports" in patch:
+        patch["sports"] = _clean_sports(patch["sports"])
     if "country" in patch:
         c = str(patch["country"] or "").upper()
         if len(c) != 2 or not c.isalpha():
@@ -294,6 +296,80 @@ async def read_url(url: str, title: str | None = None, lang: str | None = None, 
     if translate:
         out = await _translate_blocks(out, translate[:5], lang)
     return out
+
+
+# -- sports ---------------------------------------------------------------------------------
+def _clean_sports(value) -> dict:
+    value = value if isinstance(value, dict) else {}
+    leagues = []
+    for item in value.get("leagues") or []:
+        sport, _, league = str(item).partition("/")
+        try:
+            sports._check(sport, league)
+        except ValueError:
+            continue
+        if item not in leagues:
+            leagues.append(item)
+    teams = []
+    for tm in value.get("teams") or []:
+        if not isinstance(tm, dict) or not str(tm.get("id", "")).isdigit():
+            continue
+        try:
+            sports._check(tm.get("sport", ""), tm.get("league", ""))
+        except ValueError:
+            continue
+        teams.append({k: str(tm.get(k) or "")[:300] for k in ("sport", "league", "id", "name", "logo")})
+    return {"leagues": leagues[:40], "teams": teams[:20]}
+
+
+async def _sports_call(coro):
+    try:
+        return await coro
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception as exc:   # ESPN unreachable or changed: say so, the page shows it
+        raise HTTPException(502, f"sports data unavailable ({type(exc).__name__})")
+
+
+@app.get("/api/sports/leagues")
+async def sports_leagues(sport: str = "soccer"):
+    return await _sports_call(sports.leagues(sport))
+
+
+@app.get("/api/sports/mine")
+async def sports_mine():
+    cfg = engine.settings.get("sports") or {}
+    res = await asyncio.gather(*(sports.team(t["sport"], t["league"], t["id"]) for t in cfg.get("teams") or []),
+                               return_exceptions=True)
+    out = []
+    for t, r in zip(cfg.get("teams") or [], res):
+        out.append(r if isinstance(r, dict) else {**t, "error": type(r).__name__})
+    return out
+
+
+@app.get("/api/sports/{sport}/{league}/week")
+async def sports_week(sport: str, league: str):
+    return await _sports_call(sports.week(sport, league))
+
+
+@app.get("/api/sports/{sport}/{league}/scoreboard")
+async def sports_scoreboard(sport: str, league: str, day: str | None = None):
+    return await _sports_call(sports.scoreboard(sport, league, day))
+
+
+@app.get("/api/sports/{sport}/{league}/standings")
+async def sports_standings(sport: str, league: str):
+    return await _sports_call(sports.standings(sport, league))
+
+
+@app.get("/api/sports/{sport}/{league}/teams")
+async def sports_teams(sport: str, league: str):
+    return await _sports_call(sports.teams(sport, league))
+
+
+@app.get("/api/sports/{sport}/{league}/teams/{team_id}")
+async def sports_team(sport: str, league: str, team_id: str):
+    return await _sports_call(sports.team(sport, league, team_id))
 
 
 # -- investigations -----------------------------------------------------------------------

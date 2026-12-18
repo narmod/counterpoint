@@ -46,6 +46,7 @@ DEFAULT_SETTINGS = {
     "min_sources": 2,            # a topic needs at least this many different outlets
     "scoring": {},               # overrides of the independence scale (see scoring.default_params)
     "translator": {},            # {"engine", "url", "key", "region"}, see translate.py
+    "sports": {"leagues": ["soccer/fra.1"], "teams": []},   # followed competitions and teams
 }
 
 # Fields of a source the admin page can change.
