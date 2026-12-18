@@ -1,0 +1,358 @@
+"""The engine: sources, refresh, classification, topics."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from pathlib import Path
+
+import yaml
+
+from . import cluster as clustering
+from .classify import themes_for
+from .db import DB
+from .fetcher import fetch_many
+from .geo import Gazetteer, distance_km
+from .ownership import Ownership
+from .scoring import score_source
+from .summarize import digest
+
+log = logging.getLogger(__name__)
+CATALOGUE = Path(__file__).parent / "data" / "sources.yaml"
+
+DEFAULT_SETTINGS = {
+    "language": "en",
+    "home": None,              # {"name", "insee", "lat", "lon", "dept", "region"}
+    "radius_km": 20,
+    "refresh_minutes": 20,
+    "retention_days": 7,
+    "excluded_words": [],
+    "show_paywalled": True,
+}
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "source"
+
+
+class Engine:
+    def __init__(self, data_dir: Path):
+        self.data_dir = data_dir
+        self.db = DB(data_dir / "counterpoint.db")
+        self.geo = Gazetteer(data_dir / "cache")
+        self.ownership = Ownership(data_dir / "cache")
+        self.catalogue = yaml.safe_load(CATALOGUE.read_text("utf-8"))
+        self.last_refresh = 0.0
+        self.refreshing = False
+
+    def load_reference_data(self) -> None:
+        self.geo.load()
+        self.ownership.load()
+
+    # -- settings ---------------------------------------------------------------------
+    @property
+    def settings(self) -> dict:
+        return {**DEFAULT_SETTINGS, **(self.db.get("settings") or {})}
+
+    def update_settings(self, patch: dict) -> dict:
+        s = self.settings
+        for k, v in patch.items():
+            if k in DEFAULT_SETTINGS:
+                s[k] = v
+        self.db.put("settings", s)
+        return s
+
+    # -- sources ----------------------------------------------------------------------
+    def sources(self) -> list[dict]:
+        prefs = self.db.get("source_prefs") or {}
+        custom = self.db.get("custom_sources") or []
+        out = []
+        for src in self.catalogue + custom:
+            s = dict(src)
+            p = prefs.get(s["id"], {})
+            s["enabled"] = p.get("enabled", s.get("default", False))
+            s["camp"] = p.get("camp", s.get("camp", "independent"))
+            s["custom"] = src in custom
+            owners = self.ownership.owners(s["ownership_name"]) if s.get("ownership_name") else None
+            s["owners"] = owners
+            s["independence"] = score_source(s, owners)
+            out.append(s)
+        return out
+
+    def source_map(self) -> dict[str, dict]:
+        return {s["id"]: s for s in self.sources()}
+
+    def set_source_pref(self, source_id: str, **values) -> None:
+        prefs = self.db.get("source_prefs") or {}
+        prefs.setdefault(source_id, {}).update({k: v for k, v in values.items() if v is not None})
+        self.db.put("source_prefs", prefs)
+
+    def add_custom_source(self, name: str, site: str, feeds: list[str], camp: str, scope: str,
+                          lang: str | None) -> dict:
+        custom = self.db.get("custom_sources") or []
+        ids = {s["id"] for s in self.catalogue + custom}
+        sid, n = slug(name), 2
+        while sid in ids:
+            sid, n = f"{slug(name)}-{n}", n + 1
+        home = self.settings.get("home") or {}
+        src = {"id": sid, "name": name, "site": site, "country": "FR" if lang == "fr" else None, "lang": lang,
+               "camp": camp, "scope": scope, "paywall": "unknown", "default": True,
+               "region": home.get("region") if scope in ("local", "regional") else None,
+               "dept": home.get("dept") if scope == "local" else None,
+               "funding": {"model": "unknown"}, "feeds": [{"url": u, "checked": True} for u in feeds]}
+        custom.append(src)
+        self.db.put("custom_sources", custom)
+        return src
+
+    def remove_custom_source(self, source_id: str) -> bool:
+        custom = self.db.get("custom_sources") or []
+        kept = [s for s in custom if s["id"] != source_id]
+        self.db.put("custom_sources", kept)
+        self.db.execute("DELETE FROM articles WHERE source_id=?", (source_id,))
+        return len(kept) != len(custom)
+
+    def _home_feeds(self) -> list[dict]:
+        """Google News searches for the home town: catches small local news no outlet syndicates."""
+        home = self.settings.get("home")
+        if not home:
+            return []
+        q = f'"{home["name"]}"'
+        url = "https://news.google.com/rss/search?q=" + q.replace(" ", "+") + "&hl=fr&gl=FR&ceid=FR:fr"
+        return [{"url": url, "source_id": "googlenews-local", "scope": "local"}]
+
+    # -- refresh ----------------------------------------------------------------------
+    async def refresh(self) -> dict:
+        if self.refreshing:
+            return {"status": "already running"}
+        self.refreshing = True
+        try:
+            return await self._refresh()
+        finally:
+            self.refreshing = False
+
+    async def _refresh(self) -> dict:
+        sources = [s for s in self.sources() if s["enabled"]]
+        feeds = []
+        for s in sources:
+            for f in s.get("feeds") or []:
+                feeds.append({**f, "source_id": s["id"]})
+        feeds += self._home_feeds()
+        state = {r["url"]: r for r in self.db.query("SELECT * FROM feed_state")}
+        results = await fetch_many(feeds, state)
+        smap = {s["id"]: s for s in sources}
+        smap["googlenews-local"] = {"id": "googlenews-local", "name": "Google News", "scope": "local",
+                                    "country": "FR", "lang": "fr", "camp": "mainstream"}
+        new, errors = 0, 0
+        now = time.time()
+        for res in results:
+            url = res["url"]
+            if res.get("error"):
+                errors += 1
+                self.db.execute("INSERT INTO feed_state(url, last_error) VALUES(?, ?) "
+                                "ON CONFLICT(url) DO UPDATE SET last_error=excluded.last_error", (url, res["error"]))
+                continue
+            if res.get("not_modified"):
+                continue
+            src = smap[res["feed"]["source_id"]]
+            new += self._store(res["items"], src, res["feed"], res["meta"])
+            self.db.execute(
+                "INSERT INTO feed_state(url, etag, modified, last_ok, last_error, last_count) VALUES(?,?,?,?,NULL,?) "
+                "ON CONFLICT(url) DO UPDATE SET etag=excluded.etag, modified=excluded.modified, "
+                "last_ok=excluded.last_ok, last_error=NULL, last_count=excluded.last_count",
+                (url, res.get("etag"), res.get("modified"), now, len(res["items"])))
+        self._purge()
+        self.rebuild_topics()
+        self.last_refresh = now
+        return {"feeds": len(feeds), "new_articles": new, "errors": errors}
+
+    def _store(self, items: list[dict], src: dict, feed: dict, meta: dict) -> int:
+        home = self.settings.get("home")
+        rows = []
+        for it in items:
+            scope = feed.get("scope") or src.get("scope") or "national"
+            text = it["title"] + ". " + (it["summary"] or "")
+            place = None
+            if scope in ("local", "regional") and home and self.geo.by_name:
+                place = self.geo.locate(text, home, prefer_region=src.get("region"))
+            rows.append((
+                src["id"], feed["url"], it["guid"], it["url"], it["title"], it["summary"], it["image"], it["author"],
+                it["published"], time.time(), src.get("lang") or meta.get("lang"),
+                json.dumps(themes_for(it["title"], it["summary"], feed.get("theme"))),
+                scope, src.get("country"),
+                place["region"] if place else src.get("region"),
+                place["dept"] if place else src.get("dept"),
+                place["name"] if place else None,
+                place["lat"] if place else None,
+                place["lon"] if place else None,
+            ))
+        before = self.db.query("SELECT COUNT(*) AS n FROM articles")[0]["n"]
+        self.db.executemany(
+            "INSERT OR IGNORE INTO articles(source_id, feed_url, guid, url, title, summary, image, author, published,"
+            " fetched, lang, themes, scope, country, region, dept, commune, lat, lon)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        return self.db.query("SELECT COUNT(*) AS n FROM articles")[0]["n"] - before
+
+    def _purge(self) -> None:
+        limit = time.time() - self.settings["retention_days"] * 86400
+        self.db.execute("DELETE FROM articles WHERE published < ? AND id NOT IN (SELECT article_id FROM favorites)",
+                        (limit,))
+
+    # -- topics -----------------------------------------------------------------------
+    def rebuild_topics(self) -> int:
+        since = time.time() - 72 * 3600
+        smap = self.source_map()
+        smap.setdefault("googlenews-local", {"camp": "mainstream"})
+        arts = self.db.query("SELECT id, source_id, title, summary, published, themes FROM articles "
+                             "WHERE published >= ?", (since,))
+        topics = clustering.cluster(arts)
+        by_id = {a["id"]: a for a in arts}
+        self.db.execute("UPDATE articles SET topic_id=NULL")
+        self.db.execute("DELETE FROM topics")
+        kept = 0
+        for t in topics:
+            if len(t.sources) < 2:
+                continue
+            members = [dict(by_id[i], camp=smap.get(by_id[i]["source_id"], {}).get("camp")) for i in t.article_ids]
+            tid = min(t.article_ids)
+            camps = [m["camp"] for m in members]
+            theme_count: dict[str, int] = {}
+            for m in members:
+                for th in json.loads(m["themes"] or "[]"):
+                    theme_count[th] = theme_count.get(th, 0) + 1
+            themes = [k for k, v in sorted(theme_count.items(), key=lambda kv: -kv[1]) if v * 3 >= len(members)][:2]
+            lead = max(members, key=lambda m: (m["camp"] == "mainstream", len(m["summary"] or "")))
+            self.db.execute(
+                "INSERT INTO topics(id, title, first_ts, last_ts, article_count, source_count, mainstream_count,"
+                " independent_count, themes, terms, digest) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (tid, lead["title"], t.first_ts, t.last_ts, len(members), len(t.sources),
+                 camps.count("mainstream"), camps.count("independent"), json.dumps(themes),
+                 json.dumps(clustering.top_terms(t)), json.dumps(digest(members), ensure_ascii=False)))
+            self.db.executemany("UPDATE articles SET topic_id=? WHERE id=?", [(tid, i) for i in t.article_ids])
+            kept += 1
+        return kept
+
+    # -- queries ----------------------------------------------------------------------
+    def _zone_filter(self, zone: str | None) -> tuple[str, list]:
+        home = self.settings.get("home") or {}
+        if zone == "department" and home.get("dept"):
+            return "dept = ?", [home["dept"]]
+        if zone == "region" and home.get("region"):
+            return "region = ?", [home["region"]]
+        if zone == "national":
+            return "scope IN ('national', 'regional', 'local') AND (country = ? OR country IS NULL)", ["FR"]
+        if zone == "international":
+            return "scope = 'international'", []
+        if zone == "around":
+            return "lat IS NOT NULL", []
+        return "1=1", []
+
+    def articles(self, zone=None, theme=None, source=None, camp=None, q=None, topic=None,
+                 limit=60, offset=0) -> list[dict]:
+        where, params = self._zone_filter(zone)
+        sql = f"SELECT * FROM articles WHERE {where}"
+        enabled = [s["id"] for s in self.sources() if s["enabled"]] + ["googlenews-local"]
+        sql += f" AND source_id IN ({','.join('?' * len(enabled))})"
+        params += enabled
+        if theme:
+            sql += " AND themes LIKE ?"
+            params.append(f'%"{theme}"%')
+        if source:
+            sql += " AND source_id = ?"
+            params.append(source)
+        if topic:
+            sql += " AND topic_id = ?"
+            params.append(topic)
+        if q:
+            sql += " AND (title LIKE ? OR summary LIKE ?)"
+            params += [f"%{q}%", f"%{q}%"]
+        sql += " ORDER BY published DESC"
+        rows = self.db.query(sql, params)
+        rows = self._post_filter(rows, zone, camp)
+        return rows[offset: offset + limit]
+
+    def _post_filter(self, rows: list[dict], zone: str | None, camp: str | None) -> list[dict]:
+        s = self.settings
+        home = s.get("home") or {}
+        smap = self.source_map()
+        excluded = [w.lower() for w in s.get("excluded_words") or [] if w]
+        favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites")}
+        out = []
+        for r in rows:
+            src = smap.get(r["source_id"], {"camp": "mainstream", "name": "Google News"})
+            if camp and src.get("camp") != camp:
+                continue
+            if excluded and any(w in (r["title"] + " " + (r["summary"] or "")).lower() for w in excluded):
+                continue
+            if not s.get("show_paywalled", True) and src.get("paywall") == "full":
+                continue
+            if r["lat"] is not None and home.get("lat") is not None:
+                r["distance_km"] = round(distance_km(home["lat"], home["lon"], r["lat"], r["lon"]), 1)
+            if zone == "around" and r.get("distance_km", 1e9) > s["radius_km"]:
+                continue
+            r["themes"] = json.loads(r["themes"] or "[]")
+            r["camp"] = src.get("camp")
+            r["source_name"] = src.get("name")
+            r["paywall"] = src.get("paywall")
+            r["favorite"] = r["id"] in favs
+            out.append(r)
+        return out
+
+    def topics(self, zone=None, theme=None, limit=20) -> list[dict]:
+        rows = self.db.query("SELECT * FROM topics")
+        allowed = None
+        if zone or theme:
+            allowed = {a["topic_id"] for a in self.articles(zone=zone, theme=theme, limit=100000) if a["topic_id"]}
+        now = time.time()
+        out = []
+        for t in rows:
+            if allowed is not None and t["id"] not in allowed:
+                continue
+            for k in ("themes", "terms", "digest"):
+                t[k] = json.loads(t[k]) if t[k] else None
+            age_h = (now - t["last_ts"]) / 3600
+            t["rank"] = (t["source_count"] * 2 + t["article_count"]
+                         + (3 if t["mainstream_count"] and t["independent_count"] else 0)) / (1 + age_h / 12)
+            out.append(t)
+        out.sort(key=lambda t: -t["rank"])
+        out = out[:limit]
+        smap = self.source_map()
+        for t in out:
+            rows = self.db.query("SELECT id, source_id, title, url, published FROM articles WHERE topic_id=? "
+                                 "ORDER BY published DESC", (t["id"],))
+            preview = {"mainstream": [], "independent": []}
+            for r in rows:
+                src = smap.get(r["source_id"], {"camp": "mainstream", "name": "Google News"})
+                side = preview.get(src.get("camp"))
+                if side is not None and len(side) < 2 and r["title"] != t["title"]:
+                    side.append({**r, "source_name": src.get("name")})
+            t["preview"] = preview
+        return out
+
+    def topic(self, topic_id: int) -> dict | None:
+        rows = self.db.query("SELECT * FROM topics WHERE id=?", (topic_id,))
+        if not rows:
+            return None
+        t = rows[0]
+        for k in ("themes", "terms", "digest"):
+            t[k] = json.loads(t[k]) if t[k] else None
+        arts = self.articles(topic=topic_id, limit=500)
+        t["mainstream"] = [a for a in arts if a["camp"] == "mainstream"]
+        t["independent"] = [a for a in arts if a["camp"] == "independent"]
+        covered = {a["source_id"] for a in arts}
+        t["silent_sources"] = [s["name"] for s in self.sources() if s["enabled"] and s["id"] not in covered
+                               and s.get("scope") in ("national", "international")][:12]
+        return t
+
+    def status(self) -> dict:
+        feeds = self.db.query("SELECT * FROM feed_state")
+        return {
+            "last_refresh": self.last_refresh,
+            "refreshing": self.refreshing,
+            "articles": self.db.query("SELECT COUNT(*) AS n FROM articles")[0]["n"],
+            "topics": self.db.query("SELECT COUNT(*) AS n FROM topics")[0]["n"],
+            "feeds_ok": sum(1 for f in feeds if not f["last_error"]),
+            "feeds_error": [{"url": f["url"], "error": f["last_error"]} for f in feeds if f["last_error"]],
+            "communes_loaded": len(self.geo.by_name),
+            "ownership_loaded": bool(self.ownership.parents),
+        }

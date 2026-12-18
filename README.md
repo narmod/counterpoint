@@ -1,0 +1,79 @@
+# Counterpoint
+
+**Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
+media side by side, so you can see who covers a story, with which words, and who stays silent.
+
+- **The essentials**: a front page of the stories covered by the most outlets, laid out like a newspaper.
+- **Compare**: each story opens on two columns, mainstream media on one side, independent media on the other,
+  plus a third column *“Seen from the country concerned”* with that country's own press.
+- **In short, without AI**: the most representative sentences from all the articles (TextRank), the names and
+  figures every source agrees on, and the words each side uses more than the other.
+- **Financial independence score**: who pays for each newsroom. The more an outlet lives on its readers,
+  the higher; the more it depends on a billionaire, a group, the State or advertising, the lower.
+  Every point comes with its reason and its source. It measures money, not truth.
+- **Around me, department, region, country, world**: local articles are placed on the map using the
+  official list of French communes, and filtered by a radius around your home.
+- **Themes**: politics, geopolitics, economy, health, technology, science, environment, society…
+- **Sources in one click**: switch outlets on or off, move them between camps, or paste any website address
+  and Counterpoint finds its RSS feed.
+- **Multilingual**: English and French to start; adding a language means translating one JSON file.
+
+Counterpoint only shows headlines and short excerpts, and always links to the original article.
+
+## Run it
+
+```bash
+docker run -d --name counterpoint -p 8780:8780 -v counterpoint-data:/data ghcr.io/narmod/counterpoint:latest
+```
+
+Then open http://localhost:8780, go to **Settings**, enter your town, and pick your sources.
+
+With Docker Compose (QNAP Container Station, Synology, Unraid…), see [`docker-compose.yml`](docker-compose.yml).
+Keep `/data` on a folder you back up: it holds the database and the cached reference data.
+
+### Without Docker
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e .[dev]
+COUNTERPOINT_DATA=./data counterpoint      # http://localhost:8780
+pytest -q
+```
+
+## How it works
+
+| Part | File | Notes |
+| --- | --- | --- |
+| Feed fetching | `counterpoint/fetcher.py` | RSS/Atom, ETag caching, feed auto-discovery |
+| Topics | `counterpoint/cluster.py` | TF-IDF + cosine similarity, 48 h window |
+| Digest | `counterpoint/summarize.py` | TextRank summary, shared facts, log-odds words per camp |
+| Seen from abroad | `counterpoint/abroad.py` | country detection, Google News edition of that country |
+| Places | `counterpoint/geo.py` | communes from geo.api.gouv.fr (Etalab open licence) |
+| Owners | `counterpoint/ownership.py` | Le Monde diplomatique & Acrimed dataset, downloaded at runtime |
+| Score | `counterpoint/scoring.py` | transparent formula, every reason returned |
+| Catalogue | `counterpoint/data/sources.yaml` | outlets, feeds, camp, funding model |
+| Interface | `counterpoint/static/` | plain HTML/CSS/JS, no build step, installable as an app |
+| Translations | `counterpoint/i18n/*.json` | one file per language |
+
+### The financial independence score
+
+1. Revenue: when an outlet publishes its accounts, each euro is weighted by who paid it
+   (readers 1.0, small donations 0.95, foundations 0.6, advertising 0.35, State 0.25, owner's subsidies 0.1).
+   Otherwise a base is taken from its business model (reader-funded 85, mixed 55, advertising 40, public service 35).
+2. Ownership: the ultimate owners are found by walking the shareholder chain in the
+   [“Médias français, qui possède quoi ?”](https://github.com/mdiplo/Medias_francais) dataset. The largest
+   shareholder holding 25 % or more is considered in control. Billionaire −30, company −15, State −10,
+   cooperative −8, individual −5, non-profit 0, scaled by the share held.
+3. Public press subsidies: −1 point per million euros, up to −10.
+
+Scores marked ≈ are estimates waiting for published figures. Found a mistake? Open an issue with a link to the source.
+
+## Roadmap
+
+- Home Assistant add-on (same image) with sensors and a dashboard card
+- Optional AI summary of what differs between the two sides (Claude or a local model)
+- More languages and country catalogues
+
+## Licence
+
+AGPL-3.0. Ownership data © Le Monde diplomatique & Acrimed; commune data © Etalab (Licence Ouverte).

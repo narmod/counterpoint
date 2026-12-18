@@ -1,0 +1,13 @@
+# Counterpoint — self-hosted. On a QNAP NAS: Container Station > Applications > Create, paste this file.
+# Data is kept in a plain folder (bind mount), so recreating the app never erases it.
+services:
+  counterpoint:
+    image: ghcr.io/narmod/counterpoint:latest
+    container_name: counterpoint
+    restart: unless-stopped
+    ports:
+      - "8780:8780"
+    volumes:
+      - /share/Container/counterpoint:/data
+    environment:
+      - TZ=Europe/Paris

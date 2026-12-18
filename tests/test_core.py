@@ -1,0 +1,84 @@
+import time
+
+from counterpoint.abroad import detect_country, google_news_url, query_terms
+from counterpoint.classify import themes_for
+from counterpoint.cluster import cluster
+from counterpoint.fetcher import normalise_url, parse_feed
+from counterpoint.scoring import score_source
+from counterpoint.summarize import digest
+
+NOW = time.time()
+
+
+def art(i, src, camp, title, summary, h=1):
+    return {"id": i, "source_id": src, "camp": camp, "title": title, "summary": summary, "published": NOW - h * 3600}
+
+
+ARTICLES = [
+    art(1, "lemonde", "mainstream", "Ukraine : Zelensky réclame de nouvelles livraisons d'armes à l'Union européenne",
+        "Le président ukrainien Volodymyr Zelensky a demandé jeudi à Bruxelles 20 milliards d'euros d'aide militaire "
+        "supplémentaire. Les Vingt-Sept restent divisés sur le financement."),
+    art(2, "lefigaro", "mainstream", "À Bruxelles, Zelensky plaide pour une aide militaire accrue de l'Union européenne",
+        "Volodymyr Zelensky était à Bruxelles pour convaincre les dirigeants européens de débloquer 20 milliards d'euros. "
+        "La Hongrie bloque toujours l'accord."),
+    art(3, "lescrises", "independent", "Aide à l'Ukraine : Zelensky demande encore 20 milliards à l'Union européenne",
+        "Zelensky est revenu à Bruxelles réclamer 20 milliards d'euros. Les contribuables européens paieront, alors que "
+        "les négociations de paix piétinent."),
+    art(4, "reporterre", "independent", "Sécheresse : l'Isère place 120 communes en alerte renforcée",
+        "La préfecture de l'Isère a pris un arrêté de restriction d'eau pour 120 communes après un automne très sec."),
+    art(5, "ledauphine", "mainstream", "Isère : 120 communes en alerte sécheresse renforcée, l'arrosage interdit",
+        "La préfecture de l'Isère restreint l'usage de l'eau dans 120 communes. L'arrosage des jardins est interdit."),
+    art(6, "franceinfo", "mainstream", "Football : l'OL s'impose face à Marseille",
+        "Lyon a battu Marseille 2-1 dimanche soir au Groupama Stadium."),
+]
+
+
+def test_cluster_groups_same_story():
+    topics = cluster(ARTICLES)
+    groups = sorted(sorted(t.article_ids) for t in topics)
+    assert [1, 2, 3] in groups
+    assert [4, 5] in groups
+    assert [6] in groups
+
+
+def test_digest():
+    d = digest([a for a in ARTICLES if a["id"] in (1, 2, 3)])
+    assert 1 <= len(d["summary"]) <= 4
+    assert "Zelensky" in d["shared"]["names"]
+    assert any("20 milliards" in f for f in d["shared"]["figures"])
+    assert d["camp_words"]["mainstream"] or d["camp_words"]["independent"]
+
+
+def test_themes():
+    assert "geopolitics" in themes_for(ARTICLES[0]["title"], ARTICLES[0]["summary"])
+    assert themes_for("x", "y", "health") == ["health"]
+
+
+def test_abroad():
+    story = [a for a in ARTICLES if a["id"] in (1, 2, 3)]
+    assert detect_country(story) == "UA"
+    terms = query_terms(story, "UA")
+    assert "Zelensky" in terms
+    assert "hl=uk" in google_news_url(terms, "UA")
+
+
+def test_score():
+    reader = score_source({"funding": {"model": "reader_funded"}, "ownership": {"independent": True}}, None)
+    billionaire = score_source({"funding": {"model": "mixed"}}, {
+        "ultimate": [{"name": "X", "kind": "billionaire"}], "credit": {"url": "https://example.org"}})
+    assert reader["score"] > 80
+    assert billionaire["score"] < 40
+    shares = score_source({"funding": {"shares": {"readers": 90, "advertising": 10}, "evidence": "https://e.org"}}, None)
+    assert shares["confidence"] == "high" and shares["score"] > 90
+
+
+def test_parse_feed_and_urls():
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><language>fr</language>
+    <item><title>Hello &amp; welcome</title><link>https://ex.org/a?utm_source=x</link>
+    <description>&lt;p&gt;Body text&lt;/p&gt;</description><pubDate>Fri, 18 Dec 2026 10:00:00 GMT</pubDate></item>
+    </channel></rss>"""
+    meta, items = parse_feed(rss, "https://ex.org/feed")
+    assert meta["lang"] == "fr"
+    assert items[0]["title"] == "Hello & welcome"
+    assert items[0]["summary"] == "Body text"
+    assert normalise_url("https://EX.org/a/?utm_source=x&id=2") == "https://ex.org/a?id=2"

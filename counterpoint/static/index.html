@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Counterpoint</title>
+  <meta name="description" content="Every side of the story: mainstream and independent news side by side.">
+  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="static/icon.svg">
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-top">
+      <span id="today-date" class="dateline"></span>
+      <span id="status" class="dateline status"></span>
+    </div>
+    <a href="#/" class="brand">Counterpoint</a>
+    <p class="tagline" data-i18n="app.tagline"></p>
+    <nav class="mainnav" id="mainnav">
+      <a href="#/" data-route="today" data-i18n="nav.today"></a>
+      <a href="#/latest" data-route="latest" data-i18n="nav.latest"></a>
+      <a href="#/saved" data-route="saved" data-i18n="nav.saved"></a>
+      <a href="#/sources" data-route="sources" data-i18n="nav.sources"></a>
+      <a href="#/settings" data-route="settings" data-i18n="nav.settings"></a>
+    </nav>
+    <div class="filters" id="filters">
+      <div class="zones" id="zones" role="tablist"></div>
+      <div class="themes" id="themes"></div>
+    </div>
+  </header>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <footer class="colophon">
+    <p data-i18n="footer.rights"></p>
+    <p><a href="https://github.com/mdiplo/Medias_francais" target="_blank" rel="noopener" data-i18n="footer.ownership"></a></p>
+    <p><a href="https://github.com/narmod/counterpoint" target="_blank" rel="noopener">Counterpoint</a> · <span id="version"></span></p>
+  </footer>
+
+  <script src="static/app.js" type="module"></script>
+</body>
+</html>

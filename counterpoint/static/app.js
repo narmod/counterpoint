@@ -1,0 +1,415 @@
+// Counterpoint web interface. No framework, no build step: easy to read, easy to host.
+const API = "api/";
+const state = {
+  lang: "en", t: {}, settings: {}, sources: [], sourceMap: {},
+  zone: localStorage.getItem("cp.zone") || "all",
+  theme: localStorage.getItem("cp.theme") || "",
+};
+const ZONES = ["all", "around", "department", "region", "national", "international"];
+const THEMES = ["politics", "geopolitics", "economy", "health", "tech", "science", "environment",
+  "society", "crime", "sport", "culture"];
+
+// ---------- helpers ----------
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
+function t(key, vars = {}) {
+  let s = state.t[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { "Content-Type": "application/json" }, ...opts,
+    body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
+  });
+  if (!res.ok) throw new Error((await res.text()) || res.statusText);
+  return res.json();
+}
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 90) return t("time.now");
+  if (s < 3600) return t("time.min", { n: Math.round(s / 60) });
+  if (s < 86400) return t("time.hour", { n: Math.round(s / 3600) });
+  return t("time.day", { n: Math.round(s / 86400) });
+}
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg; document.body.append(el);
+  setTimeout(() => el.remove(), 2200);
+}
+const countryName = (code) => {
+  try { return new Intl.DisplayNames([state.lang], { type: "region" }).of(code); } catch { return code; }
+};
+const zoneLabel = (z) => {
+  const h = state.settings.home;
+  if (z === "department" && h?.dept_name) return h.dept_name;
+  if (z === "region" && h?.region_name) return h.region_name;
+  return t("zone." + z);
+};
+
+// ---------- i18n ----------
+async function loadLang(lang) {
+  state.lang = lang;
+  state.t = await api("i18n/" + lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  $("#today-date").textContent = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+}
+
+// ---------- filters ----------
+function renderFilters() {
+  const hasHome = !!state.settings.home;
+  $("#zones").innerHTML = ZONES.filter((z) => hasHome || !["around", "department", "region"].includes(z))
+    .map((z) => `<button class="chip" data-zone="${z}" aria-pressed="${state.zone === z}">${esc(zoneLabel(z))}</button>`).join("");
+  $("#themes").innerHTML = [["", t("theme.all")], ...THEMES.map((x) => [x, t("theme." + x)])]
+    .map(([v, l]) => `<button class="chip" data-theme="${v}" aria-pressed="${state.theme === v}">${esc(l)}</button>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const z = e.target.closest("[data-zone]");
+  const th = e.target.closest("[data-theme]");
+  if (z) { state.zone = z.dataset.zone; localStorage.setItem("cp.zone", state.zone); renderFilters(); route(); }
+  if (th) { state.theme = th.dataset.theme; localStorage.setItem("cp.theme", state.theme); renderFilters(); route(); }
+});
+const filterQuery = () => {
+  const p = new URLSearchParams();
+  if (state.zone !== "all") p.set("zone", state.zone);
+  if (state.theme) p.set("theme", state.theme);
+  return p.toString();
+};
+
+// ---------- components ----------
+function scoreBadge(src) {
+  const ind = src?.independence;
+  if (!ind) return "";
+  const cls = ind.score >= 65 ? "s-high" : ind.score >= 40 ? "s-mid" : "s-low";
+  return `<button class="score ${cls} ${ind.confidence === "low" ? "est" : ""}" data-score="${esc(src.id)}"
+    title="${esc(t("score.title"))}">${ind.score}</button>`;
+}
+function articleCard(a, { image = true } = {}) {
+  const src = state.sourceMap[a.source_id] || { name: a.source_name || "Google News" };
+  const img = image && a.image ? `<img src="${safeUrl(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  const place = a.commune ? `<span class="place">📍 ${esc(a.commune)}${a.distance_km != null ? ` · ${a.distance_km} km` : ""}</span>` : "";
+  return `<article class="article ${img ? "with-img" : ""}">
+    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}
+      ${a.paywall === "full" ? `<span class="lock">${esc(t("article.paywall"))}</span>` : ""}
+      <span class="meta">${ago(a.published)}</span></div>
+    <h4><a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a></h4>
+    ${a.summary ? `<p>${esc(a.summary.length > 260 ? a.summary.slice(0, 257) + "…" : a.summary)}</p>` : ""}
+    <div class="row">${place}<span></span><button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}"
+      title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button></div>
+    ${img}
+  </article>`;
+}
+function balance(tp) {
+  const total = tp.mainstream_count + tp.independent_count || 1;
+  const m = (100 * tp.mainstream_count) / total;
+  return `<div class="balance" aria-hidden="true"><span class="m" style="width:${m}%"></span><span class="i" style="width:${100 - m}%"></span></div>
+    <div class="balance-legend"><span class="m">${esc(t("camp.mainstream.short"))} · ${tp.mainstream_count}</span>
+    <span class="i">${tp.independent_count} · ${esc(t("camp.independent.short"))}</span></div>`;
+}
+function preview(tp) {
+  const col = (camp) => `<div class="pv ${camp}"><div class="pv-h">${esc(t("camp." + camp))}</div>
+    ${(tp.preview?.[camp] || []).map((a) => `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener"><b>${esc(a.source_name)}</b> ${esc(a.title)}</a>`).join("")
+      || `<span class="meta">${esc(t("topic.none"))}</span>`}</div>`;
+  return `<div class="preview">${col("mainstream")}${col("independent")}</div>`;
+}
+function storyBlock(tp, lead = false) {
+  const first = tp.digest?.summary?.[0]?.text;
+  const themes = (tp.themes || []).map((x) => t("theme." + x)).join(" · ");
+  const tag = lead ? "h2" : "h3";
+  return `<div class="${lead ? "lead" : "story"}">
+    <div class="kicker">${esc(lead ? t("today.lead") : themes || t("topic.sources", { n: tp.source_count }))}</div>
+    <${tag}><a href="#/topic/${tp.id}">${esc(tp.title)}</a></${tag}>
+    ${first && lead ? `<p class="standfirst">${esc(first)}</p>` : first ? `<p>${esc(first)}</p>` : ""}
+    ${lead ? preview(tp) : ""}
+    ${balance(tp)}
+    <div class="meta">${esc(t("topic.sources", { n: tp.source_count }))} · ${esc(t("topic.articles", { n: tp.article_count }))} · ${ago(tp.last_ts)}</div>
+    <a class="compare-link" href="#/topic/${tp.id}">${esc(t("topic.open"))} →</a>
+  </div>`;
+}
+const loading = () => `<div class="skeleton" style="width:60%"></div><div class="skeleton"></div><div class="skeleton" style="width:80%"></div>`;
+
+// ---------- views ----------
+async function viewToday(el) {
+  const topics = await api("topics?limit=25&" + filterQuery());
+  if (!topics.length) { el.innerHTML = `<p class="empty">${esc(t("today.empty"))}</p>`; return; }
+  const [lead, ...rest] = topics;
+  el.innerHTML = `<h2 class="section-title">${esc(t("today.title"))}<small>${esc(zoneLabel(state.zone))}${state.theme ? " · " + esc(t("theme." + state.theme)) : ""}</small></h2>
+    <div class="front">${storyBlock(lead, true)}<div class="side">${rest.slice(0, 3).map((x) => storyBlock(x)).join("")}</div></div>
+    <div class="columns">${rest.slice(3).map((x) => storyBlock(x)).join("")}</div>`;
+}
+
+async function viewTopic(el, id) {
+  const tp = await api("topics/" + id);
+  const d = tp.digest || {};
+  const sumItems = (d.summary || []).map((s) => {
+    const src = state.sourceMap[s.source_id] || { name: "Google News" };
+    return `<li>${esc(s.text)}<a class="cite ${esc(s.camp)}" href="#a${s.article_id}">${esc(src.name)}</a></li>`;
+  }).join("");
+  const words = d.camp_words || {};
+  el.innerHTML = `
+    <div class="topic-head"><a class="back" href="#/">← ${esc(t("topic.back"))}</a>
+      <div class="kicker" style="margin-top:12px">${esc((tp.themes || []).map((x) => t("theme." + x)).join(" · "))}</div>
+      <h1>${esc(tp.title)}</h1>
+      <div class="meta">${esc(t("topic.sources", { n: tp.source_count }))} · ${esc(t("topic.articles", { n: tp.article_count }))} · ${ago(tp.last_ts)}</div>
+      <div style="max-width:420px">${balance(tp)}</div></div>
+    <div class="digest">
+      <div><h4>${esc(t("topic.summary"))}</h4><ol>${sumItems}</ol><p class="note">${esc(t("topic.summary.note"))}</p></div>
+      <div>
+        ${d.shared?.names?.length ? `<h4>${esc(t("topic.shared"))}</h4><div class="tags">${d.shared.names.map((n) => `<span class="tag">${esc(n)}</span>`).join("")}</div>` : ""}
+        ${d.shared?.figures?.length ? `<h4>${esc(t("topic.figures"))}</h4><div class="tags">${d.shared.figures.map((n) => `<span class="tag">${esc(n)}</span>`).join("")}</div>` : ""}
+        ${(words.mainstream?.length || words.independent?.length) ? `<h4>${esc(t("topic.words"))}</h4>
+          <div class="meta">${esc(t("topic.words.mainstream"))}</div><div class="tags">${(words.mainstream || []).map((w) => `<span class="tag m">${esc(w)}</span>`).join("")}</div>
+          <div class="meta">${esc(t("topic.words.independent"))}</div><div class="tags">${(words.independent || []).map((w) => `<span class="tag i">${esc(w)}</span>`).join("")}</div>` : ""}
+      </div>
+    </div>
+    <div class="sides" id="sides" style="--cols:2">
+      <section class="side-col mainstream"><h3>${esc(t("camp.mainstream"))}</h3>
+        ${tp.mainstream.map((a) => `<div id="a${a.id}">${articleCard(a)}</div>`).join("") || `<p class="empty">${esc(t("topic.none"))}</p>`}</section>
+      <section class="side-col independent"><h3>${esc(t("camp.independent"))}</h3>
+        ${tp.independent.map((a) => `<div id="a${a.id}">${articleCard(a)}</div>`).join("") || `<p class="empty">${esc(t("topic.none"))}</p>`}</section>
+    </div>
+    ${tp.silent_sources?.length ? `<p class="silent">${esc(t("topic.silent"))} : ${tp.silent_sources.map(esc).join(", ")}</p>` : ""}`;
+  loadAbroad(id);
+}
+
+async function loadAbroad(id) {
+  const sides = $("#sides");
+  if (!sides) return;
+  const col = document.createElement("section");
+  col.className = "side-col abroad";
+  col.innerHTML = `<h3>…</h3><p class="meta">${esc(t("abroad.loading"))}</p>`;
+  sides.append(col); sides.style.setProperty("--cols", 3);
+  try {
+    const ab = await api(`topics/${id}/abroad`);
+    if (!ab.country) { col.remove(); sides.style.setProperty("--cols", 2); return; }
+    const name = countryName(ab.country);
+    const tr = (u) => `https://translate.google.com/translate?sl=auto&tl=${state.lang}&u=${encodeURIComponent(u)}`;
+    col.innerHTML = `<h3>${esc(t("abroad.title", { country: name }))}</h3>
+      <p class="meta">${esc(t("abroad.query"))} : ${ab.terms.map(esc).join(", ")}</p>
+      ${ab.articles.map((a) => `<article class="article"><div class="src"><b>${esc(a.source_name || "")}</b><span class="meta">${ago(a.published)}</span></div>
+        <h4><a href="${safeUrl(a.url)}" target="_blank" rel="noopener" lang="${esc(ab.lang)}">${esc(a.title)}</a></h4>
+        <div class="row"><span></span><a class="meta" href="${tr(a.url)}" target="_blank" rel="noopener">${esc(t("abroad.translate"))} ↗</a></div></article>`).join("")
+        || `<p class="empty">${esc(t("abroad.empty"))}</p>`}`;
+  } catch {
+    col.remove(); sides.style.setProperty("--cols", 2);
+  }
+}
+
+async function viewLatest(el) {
+  let offset = 0; let q = "";
+  el.innerHTML = `<div class="feed"><h2 class="section-title">${esc(t("latest.title"))}<small>${esc(zoneLabel(state.zone))}</small></h2>
+    <input class="search" type="search" placeholder="${esc(t("latest.search"))}" id="q"><div id="list"></div>
+    <button class="btn ghost more" id="more">${esc(t("latest.more"))}</button></div>`;
+  const load = async (reset) => {
+    if (reset) { offset = 0; $("#list").innerHTML = loading(); }
+    const rows = await api(`articles?limit=40&offset=${offset}&${filterQuery()}${q ? "&q=" + encodeURIComponent(q) : ""}`);
+    const html = rows.map((a) => articleCard(a)).join("");
+    if (reset) $("#list").innerHTML = html || `<p class="empty">${esc(t("latest.empty"))}</p>`;
+    else $("#list").insertAdjacentHTML("beforeend", html);
+    offset += rows.length;
+    $("#more").hidden = rows.length < 40;
+  };
+  let timer;
+  $("#q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); load(true); }, 300); });
+  $("#more").addEventListener("click", () => load(false));
+  await load(true);
+}
+
+async function viewSaved(el) {
+  const rows = await api("favorites");
+  el.innerHTML = `<div class="feed"><h2 class="section-title">${esc(t("saved.title"))}</h2>
+    ${rows.map((a) => articleCard(a)).join("") || `<p class="empty">${esc(t("saved.empty"))}</p>`}</div>`;
+}
+
+async function viewSources(el) {
+  await loadSources();
+  const groups = { local: [], regional: [], national: [], international: [], custom: [] };
+  for (const s of state.sources) (s.custom ? groups.custom : groups[s.scope] || groups.national).push(s);
+  const row = (s) => `<div class="source">
+      <label class="switch"><input type="checkbox" data-toggle="${esc(s.id)}" ${s.enabled ? "checked" : ""} aria-label="${esc(s.name)}"><span></span></label>
+      <div class="name"><a href="${safeUrl(s.site)}" target="_blank" rel="noopener">${esc(s.name)}</a> ${scoreBadge(s)}</div>
+      <div class="sub">${esc([s.country ? countryName(s.country) : "", t("paywall." + (s.paywall || "unknown")),
+        s.feeds?.length ? "" : t("sources.nofeed")].filter(Boolean).join(" · "))}</div>
+      <div class="controls">
+        <select class="camp" data-camp="${esc(s.id)}" aria-label="${esc(t("sources.add.camp"))}">
+          <option value="mainstream" ${s.camp === "mainstream" ? "selected" : ""}>${esc(t("camp.mainstream.short"))}</option>
+          <option value="independent" ${s.camp === "independent" ? "selected" : ""}>${esc(t("camp.independent.short"))}</option>
+        </select>
+        ${s.custom ? `<button class="btn ghost" data-delete="${esc(s.id)}">${esc(t("sources.delete"))}</button>` : ""}
+      </div></div>`;
+  el.innerHTML = `<div class="panel"><h2 class="section-title">${esc(t("sources.title"))}</h2>
+    <p class="meta">${esc(t("sources.intro"))}</p>
+    <div class="add-box"><b>${esc(t("sources.add"))}</b><p class="meta">${esc(t("sources.add.help"))}</p>
+      <div class="line"><input type="url" id="add-url" placeholder="${esc(t("sources.add.placeholder"))}">
+      <button class="btn" id="add-find">${esc(t("sources.add.search"))}</button></div><div id="add-result"></div></div>
+    ${Object.entries(groups).filter(([, v]) => v.length).map(([k, v]) =>
+      `<div class="source-group"><h3>${esc(t("sources.group." + k))}</h3>${v.map(row).join("")}</div>`).join("")}</div>`;
+
+  el.addEventListener("change", async (e) => {
+    const tg = e.target.closest("[data-toggle]");
+    const cp = e.target.closest("[data-camp]");
+    if (tg) await api("sources/" + tg.dataset.toggle, { method: "PATCH", body: { enabled: tg.checked } });
+    if (cp) await api("sources/" + cp.dataset.camp, { method: "PATCH", body: { camp: cp.value } });
+    if (tg || cp) { await loadSources(); toast(t("settings.saved")); }
+  });
+  el.addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-delete]");
+    if (del) { await api("sources/" + del.dataset.delete, { method: "DELETE" }); viewSources(el); }
+  });
+  $("#add-find").addEventListener("click", async () => {
+    const url = $("#add-url").value.trim();
+    if (!url) return;
+    const box = $("#add-result");
+    box.innerHTML = `<p class="meta">${esc(t("sources.add.searching"))}</p>`;
+    const res = await api("sources/discover", { method: "POST", body: { url } }).catch(() => ({ feeds: [] }));
+    if (!res.feeds?.length) { box.innerHTML = `<p class="meta">${esc(t("sources.add.none"))}</p>`; return; }
+    box.innerHTML = `<div class="found">${res.feeds.map((f, i) => `<label><input type="checkbox" value="${esc(f.url)}" ${i === 0 ? "checked" : ""}>
+        <span>${esc(f.title || f.url)} <span class="meta">${esc(t("sources.add.items", { n: f.items }))}</span></span></label>`).join("")}
+      <div class="opts"><input type="text" id="add-name" value="${esc(res.site_title || res.feeds[0].title || "")}" aria-label="${esc(t("sources.add.name"))}">
+        <select id="add-camp" class="camp"><option value="independent">${esc(t("camp.independent.short"))}</option><option value="mainstream">${esc(t("camp.mainstream.short"))}</option></select>
+        <select id="add-scope" class="camp">${["national", "international", "regional", "local"].map((s) => `<option value="${s}">${esc(t("scope." + s))}</option>`).join("")}</select>
+        <button class="btn" id="add-ok">${esc(t("sources.add.confirm"))}</button></div></div>`;
+    $("#add-ok").addEventListener("click", async () => {
+      const feeds = [...box.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value);
+      await api("sources", { method: "POST", body: { name: $("#add-name").value, site: url, feeds,
+        camp: $("#add-camp").value, scope: $("#add-scope").value, lang: res.feeds[0].lang } });
+      toast(t("settings.saved")); viewSources(el);
+    });
+  });
+}
+
+async function viewSettings(el) {
+  const s = state.settings;
+  const langs = await api("languages");
+  el.innerHTML = `<form class="form" id="settings"><h2 class="section-title">${esc(t("settings.title"))}</h2>
+    <label>${esc(t("settings.language"))}<select name="language">${langs.map((l) =>
+      `<option value="${l}" ${l === state.lang ? "selected" : ""}>${esc(new Intl.DisplayNames([l], { type: "language" }).of(l))}</option>`).join("")}</select></label>
+    <label>${esc(t("settings.home"))}<input type="text" name="home" autocomplete="off" value="${esc(s.home?.name || "")}" placeholder="${esc(t("settings.home.placeholder"))}">
+      <div class="suggest" id="suggest" hidden></div><span class="help">${esc(t("settings.home.help"))}</span></label>
+    <label>${esc(t("settings.radius"))} : <output id="rv">${s.radius_km} km</output>
+      <input type="range" name="radius_km" min="5" max="100" step="5" value="${s.radius_km}"></label>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="show_paywalled" ${s.show_paywalled ? "checked" : ""}> ${esc(t("settings.paywalled"))}</label>
+    <label>${esc(t("settings.excluded"))}<textarea name="excluded">${esc((s.excluded_words || []).join("\n"))}</textarea>
+      <span class="help">${esc(t("settings.excluded.help"))}</span></label>
+    <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>`;
+  const form = $("#settings");
+  let home = s.home;
+  form.radius_km.addEventListener("input", (e) => ($("#rv").textContent = e.target.value + " km"));
+  let timer;
+  form.home.addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const hits = await api("geo/search?q=" + encodeURIComponent(e.target.value));
+      const box = $("#suggest");
+      box.hidden = !hits.length;
+      box.innerHTML = hits.map((c, i) => `<button type="button" data-i="${i}">${esc(c.name)} <span class="meta">${esc(c.dept_name || c.dept)}</span></button>`).join("");
+      box.onclick = (ev) => {
+        const b = ev.target.closest("button"); if (!b) return;
+        const c = hits[+b.dataset.i];
+        home = { name: c.name, insee: c.insee, lat: c.lat, lon: c.lon, dept: c.dept, region: c.region };
+        form.home.value = c.name; box.hidden = true;
+      };
+    }, 250);
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    state.settings = await api("settings", { method: "PUT", body: {
+      language: form.language.value, home, radius_km: +form.radius_km.value, show_paywalled: form.show_paywalled.checked,
+      excluded_words: form.excluded.value.split("\n").map((x) => x.trim()).filter(Boolean) } });
+    localStorage.setItem("cp.lang", form.language.value);
+    if (form.language.value !== state.lang) await loadLang(form.language.value);
+    renderFilters(); toast(t("settings.saved")); viewSettings(el);
+  });
+}
+
+// ---------- score dialog ----------
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-score]");
+  if (!b) return;
+  e.preventDefault();
+  const s = state.sourceMap[b.dataset.score];
+  const ind = s.independence;
+  const dlg = document.createElement("dialog");
+  const cls = ind.score >= 65 ? "s-high" : ind.score >= 40 ? "s-mid" : "s-low";
+  const link = (ev) => typeof ev === "string" && /^https?:/.test(ev) ? ` <a href="${safeUrl(ev)}" target="_blank" rel="noopener">${esc(t("score.source"))} ↗</a>` : "";
+  dlg.innerHTML = `<button class="close" aria-label="close">×</button>
+    <div class="kicker">${esc(t("score.title"))}</div><h3>${esc(s.name)}</h3>
+    <div class="score-big ${cls}"><span class="big">${ind.score}</span><span class="meta"> / 100 · ${esc(t("score.confidence." + ind.confidence))}</span>
+    <div class="gauge ${cls}"><span style="width:${ind.score}%"></span></div></div>
+    <p class="meta">${esc(t("score.help"))}</p>
+    <ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))} <b>${r.value > 0 && r.key.startsWith("owner") ? "+" : ""}${r.key.startsWith("owner") || r.key === "press_aid" ? r.value : ""}</b>${link(r.evidence)}</li>`).join("")}</ul>
+    ${s.owners?.ultimate?.length ? `<p><b>${esc(t("score.owners"))}</b> : ${s.owners.ultimate.map((o) => esc(o.name)).join(", ")}</p>` : ""}
+    <p class="meta"><a href="https://github.com/narmod/counterpoint/issues/new?title=${encodeURIComponent("Score: " + s.name)}" target="_blank" rel="noopener">${esc(t("score.report"))} ↗</a></p>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest(".close")) dlg.close(); });
+});
+
+// ---------- favourites ----------
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-fav]");
+  if (!b) return;
+  const on = b.getAttribute("aria-pressed") !== "true";
+  await api("favorites/" + b.dataset.fav, { method: on ? "POST" : "DELETE" });
+  b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆";
+  if (on) toast(t("article.saved"));
+});
+
+// ---------- status ----------
+async function renderStatus() {
+  const st = await api("status").catch(() => null);
+  if (!st) return;
+  $("#version").textContent = "v" + st.version;
+  const when = st.last_refresh ? t("status.updated", { time: ago(st.last_refresh) }) : "";
+  $("#status").innerHTML = `${when ? esc(when) + " · " : ""}<button id="refresh">${esc(st.refreshing ? t("status.refreshing") : t("status.refresh"))}</button>`;
+  $("#refresh").onclick = async () => {
+    $("#refresh").textContent = t("status.refreshing");
+    await api("refresh", { method: "POST" }).catch(() => {});
+    await renderStatus(); route();
+  };
+}
+
+// ---------- router ----------
+async function loadSources() {
+  state.sources = await api("sources");
+  state.sourceMap = Object.fromEntries(state.sources.map((s) => [s.id, s]));
+}
+async function route() {
+  const hash = location.hash.replace(/^#\/?/, "");
+  const [page, arg] = hash.split("/");
+  const name = page || "today";
+  document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  $("#filters").classList.toggle("hidden", !["today", "latest"].includes(name));
+  const el = $("#view");
+  el.replaceWith(el.cloneNode(false)); // drop old listeners
+  const view = $("#view");
+  view.innerHTML = loading();
+  try {
+    if (name === "topic") await viewTopic(view, arg);
+    else if (name === "latest") await viewLatest(view);
+    else if (name === "saved") await viewSaved(view);
+    else if (name === "sources") await viewSources(view);
+    else if (name === "settings") await viewSettings(view);
+    else await viewToday(view);
+  } catch (err) {
+    view.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
+  }
+  window.scrollTo({ top: 0 });
+}
+window.addEventListener("hashchange", route);
+
+(async function init() {
+  state.settings = await api("settings");
+  const browser = (navigator.language || "en").slice(0, 2);
+  const langs = await api("languages");
+  const lang = localStorage.getItem("cp.lang") || (langs.includes(browser) ? browser : state.settings.language);
+  await loadLang(langs.includes(lang) ? lang : "en");
+  await loadSources();
+  renderFilters();
+  renderStatus();
+  setInterval(renderStatus, 60000);
+  route();
+})();

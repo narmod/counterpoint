@@ -1,0 +1,11 @@
+{
+  "name": "Counterpoint",
+  "short_name": "Counterpoint",
+  "description": "Every side of the story",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#f6f1e7",
+  "icons": [{"src": "static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
