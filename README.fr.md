@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.18.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.19.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -209,6 +209,12 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   vers ses archives.
 - **Sports** (`#/sports`) : résultats et calendrier de la semaine, classements et fiches d'équipe des principales
   ligues, à partir des données publiques d'ESPN (sans clé). Choisissez vos équipes pour les voir en premier.
+  Des rubriques filtrent la page : *Tout*, *Mes équipes*, *En direct*, *Résultats*, *À venir*, *Classements*, puis
+  par sport, par compétition et par nom d'équipe (les choix restent pendant la visite). Les matchs de vos équipes
+  sont surlignés.
+- **Rubriques** : sous le menu, une bande de rubriques comme dans un journal (À la une, Politique, Santé, Sport…).
+  Sur L'essentiel, Dernières infos et Résumé, on passe à la rubrique suivante d'un balayage sur le téléphone, avec
+  les flèches ← → du clavier, ou avec les boutons en bas de page. La rubrique Sport renvoie aussi vers la page Sports.
 - **IA** : *Admin › IA*, choisissez un moteur et collez une clé ; *Lister les modèles* montre ceux que votre clé
   permet. L'IA rédige à la demande l'analyse d'un sujet, la synthèse d'une enquête, le récit d'un sujet suivi
   et le brief du jour. Les réponses sont gardées en base.

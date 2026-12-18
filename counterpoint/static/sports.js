@@ -20,7 +20,7 @@ const dayLabel = (iso) => {
 };
 const logo = (u, cls = "") => u ? `<img class="tlogo ${cls}" src="${safeUrl(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
 
-function matchRow(e, { withDate = false, focus = null } = {}) {
+function matchRow(e, { withDate = false, focus = null, mine = null } = {}) {
   const [a, b] = e.competitors;
   if (!a) return `<div class="match"><span>${esc(e.name)}</span></div>`;
   const score = e.state === "pre" ? when(e.date, { hour: "2-digit", minute: "2-digit" }) : `${esc(a.score ?? "")} – ${esc(b?.score ?? "")}`;
@@ -29,34 +29,128 @@ function matchRow(e, { withDate = false, focus = null } = {}) {
     const me = e.competitors.find((c) => c.id === focus);
     res = me?.winner ? "w" : e.competitors.some((c) => c.winner) ? "l" : "d";
   }
-  return `<div class="match ${e.state} ${res ? "res-" + res : ""}">
+  const isMine = mine && e.competitors.some((c) => mine.has(c.id));
+  return `<div class="match ${e.state} ${res ? "res-" + res : ""} ${isMine ? "mine" : ""}">
     ${withDate ? `<span class="mdate">${esc(when(e.date, { weekday: "short", day: "numeric", month: "short" }))}</span>` : ""}
     <span class="team home ${a.winner ? "win" : ""}">${esc(a.short && a.name?.length > 18 ? a.short : a.name)} ${logo(a.logo)}</span>
     <span class="score">${e.state === "in" ? `<i class="live">●</i> ` : ""}${score}</span>
     <span class="team away ${b?.winner ? "win" : ""}">${logo(b?.logo)} ${esc(b ? (b.short && b.name?.length > 18 ? b.short : b.name) : "")}</span>
-    <span class="mdetail meta">${e.state === "pre" ? "" : esc(e.detail || "")}</span></div>`;
+    <span class="mdetail meta">${e._lg ? esc(e._lg) + (e.state === "pre" ? "" : " · ") : ""}${e.state === "pre" ? "" : esc(e.detail || "")}</span></div>`;
 }
+
+// filters: what to show (view), which sport, which competition, a team name
+const VIEWS = ["all", "mine", "live", "results", "upcoming", "tables"];
+const fstate = () => ({ view: "all", sport: "", league: "", q: "", ...JSON.parse(sessionStorage.getItem("cp.sportsF") || "{}") });
+const saveF = (f) => sessionStorage.setItem("cp.sportsF", JSON.stringify(f));
+const norm = (x) => (x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export async function viewSports(el, parts = []) {
   clearInterval(timer);
   if (parts[0] === "choose") return choose(el);
   const c = cfg();
+  const f = fstate();
+  const data = { mine: [], weeks: {} };   // weeks: league key -> week (name, logo, events)
   el.innerHTML = `<div class="sports">
     <h2 class="section-title">${esc(t("nav.sports"))}<small><a href="#/sports/choose">⚙ ${esc(t("sports.choose"))}</a></small></h2>
-    <section id="my-teams">${c.teams.length ? '<div class="skeleton"></div>' : `<p class="meta">${esc(t("sports.noteams"))} <a href="#/sports/choose">${esc(t("sports.choose"))}</a></p>`}</section>
-    <div id="leagues">${c.leagues.map((l) => `<section class="league" data-league="${esc(l)}"><div class="skeleton"></div></section>`).join("")}</div>
+    ${c.teams.length || c.leagues.length ? `<div class="sp-filters">
+      <nav class="sp-views" role="tablist">${VIEWS.map((v) => `<button data-view="${v}" class="${f.view === v ? "active" : ""}">${esc(t("sports.v." + v))}</button>`).join("")}</nav>
+      <div class="sp-row"><div class="sp-chips" id="sp-sports"></div>
+        <select id="sp-league"><option value="">${esc(t("sports.allcomps"))}</option></select>
+        <input type="search" id="sp-q" placeholder="${esc(t("sports.findteam"))}" value="${esc(f.q)}"></div></div>` : ""}
+    <div id="sp-body"><div class="skeleton"></div></div>
     <p class="meta credit">${esc(t("sports.credit"))}</p></div>`;
-  const load = async () => {
-    if (c.teams.length) {
-      const mine = await api("sports/mine").catch(() => []);
-      const box = $("#my-teams");
-      if (box) box.innerHTML = `<div class="team-cards">${mine.map(teamCard).join("")}</div>`;
+  if (!c.teams.length && !c.leagues.length) {
+    $("#sp-body").innerHTML = `<p class="meta">${esc(t("sports.noteams"))} <a href="#/sports/choose">${esc(t("sports.choose"))}</a></p>`;
+    return;
+  }
+  const sportOf = (key) => key.split("/")[0];
+  const myIds = new Set(c.teams.map((x) => x.id));
+  const sports = [...new Set([...c.leagues.map(sportOf), ...c.teams.map((x) => x.sport)])];
+
+  const drawControls = () => {
+    $("#sp-sports").innerHTML = sports.length > 1 ? [["", t("sports.allsports")], ...sports.map((x) => [x, t("sport." + x)])]
+      .map(([v, l]) => `<button class="chip" data-fsport="${v}" aria-pressed="${f.sport === v}">${esc(l)}</button>`).join("") : "";
+    const keys = c.leagues.filter((k) => !f.sport || sportOf(k) === f.sport);
+    if (f.league && !keys.includes(f.league)) f.league = "";
+    $("#sp-league").innerHTML = `<option value="">${esc(t("sports.allcomps"))}</option>` +
+      keys.map((k) => `<option value="${esc(k)}" ${f.league === k ? "selected" : ""}>${esc(data.weeks[k]?.name || k.split("/")[1])}</option>`).join("");
+    el.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === f.view));
+  };
+  const leagueKeys = () => c.leagues.filter((k) => (!f.sport || sportOf(k) === f.sport) && (!f.league || k === f.league));
+  const teamOk = (tm) => (!f.sport || tm.sport === f.sport) && (!f.league || `${tm.sport}/${tm.league}` === f.league)
+    && (!f.q || norm(tm.name).includes(norm(f.q)));
+  const evOk = (e) => {
+    if (f.q && !e.competitors.some((x) => norm(x.name).includes(norm(f.q)) || norm(x.short).includes(norm(f.q)))) return false;
+    if (f.view === "mine" && !e.competitors.some((x) => myIds.has(x.id))) return false;
+    if (f.view === "live" && e.state !== "in") return false;
+    if (f.view === "results" && e.state !== "post") return false;
+    if (f.view === "upcoming" && e.state !== "pre") return false;
+    return true;
+  };
+  const days = (evs, desc = false) => {
+    const by = {};
+    for (const e of [...evs].sort((a, b) => desc ? new Date(b.date) - new Date(a.date) : new Date(a.date) - new Date(b.date)))
+      (by[new Date(e.date).toDateString()] ||= []).push(e);
+    return Object.values(by).map((list) => `<div class="mday"><div class="mday-h">${esc(dayLabel(list[0].date))}</div>
+      ${list.map((e) => matchRow(e, { mine: myIds })).join("")}</div>`).join("");
+  };
+
+  const render = () => {
+    saveF(f);
+    drawControls();
+    const body = $("#sp-body");
+    if (!body) return;
+    const teams = data.mine.filter(teamOk);
+    const keys = leagueKeys();
+    let html = "";
+    if (f.view === "all" || f.view === "mine") {
+      if (teams.length) html += `<h3 class="bs-h plain">${esc(t("sports.myteams"))}</h3><div class="team-cards">${teams.map(teamCard).join("")}</div>`;
+      else if (f.view === "mine") html += `<p class="meta">${esc(c.teams.length ? t("sports.nofilter") : t("sports.noteams"))}</p>`;
     }
-    for (const l of c.leagues) loadLeague(l);
+    if (f.view === "tables") {
+      html += keys.filter((k) => !["tennis", "racing", "golf", "mma"].includes(sportOf(k))).map((k) => `<section class="league" data-league="${esc(k)}">
+        <div class="league-h">${logo(data.weeks[k]?.logo, "big")}<h3>${esc(data.weeks[k]?.name || k)}</h3></div><div class="ltable"></div></section>`).join("")
+        || `<p class="meta">${esc(t("sports.nofilter"))}</p>`;
+    } else if (f.view === "all" || f.view === "mine") {
+      html += keys.map((k) => {
+        const wk = data.weeks[k];
+        if (!wk) return "";
+        const evs = wk.events.filter(evOk);
+        if (!evs.length && (f.q || f.view === "mine")) return "";
+        return `<section class="league" data-league="${esc(k)}"><div class="league-h">${logo(wk.logo, "big")}<h3>${esc(wk.name)}</h3>
+          ${["tennis", "racing", "golf", "mma"].includes(sportOf(k)) ? "" : `<nav class="ltabs"><button data-ltab="matches" class="active">${esc(t("sports.matches"))}</button><button data-ltab="table">${esc(t("sports.table"))}</button></nav>`}</div>
+          <div class="lbody">${days(evs) || `<p class="meta">${esc(t("sports.nomatch"))}</p>`}</div><div class="ltable" hidden></div></section>`;
+      }).join("");
+    } else {
+      // live / results / upcoming: one list across the chosen competitions, with the competition named on each day
+      const evs = keys.flatMap((k) => (data.weeks[k]?.events || []).filter(evOk).map((e) => ({ ...e, _lg: data.weeks[k].name })));
+      for (const tm of teams) for (const e of [...(tm.live || []), ...(tm.past || []), ...(tm.upcoming || [])])
+        if (evOk(e) && !evs.some((x) => x.id && x.id === e.id)) evs.push({ ...e, _lg: tm.league_name || "" });
+      html += evs.length ? `<div class="sp-list">${days(evs, f.view === "results")}</div>`
+        : `<p class="meta">${esc(t("sports.none." + f.view))}</p>`;
+    }
+    body.innerHTML = html || `<p class="meta">${esc(t("sports.nofilter"))}</p>`;
+    if (f.view === "tables") body.querySelectorAll(".league").forEach((sec) => loadTable(sec));
+  };
+
+  const load = async () => {
+    const [mine, ...weeks] = await Promise.all([
+      c.teams.length ? api("sports/mine").catch(() => []) : [],
+      ...c.leagues.map((k) => { const [sp, lg] = k.split("/"); return api(`sports/${sp}/${lg}/week`).catch(() => null); }),
+    ]);
+    data.mine = mine;
+    c.leagues.forEach((k, i) => { if (weeks[i]) data.weeks[k] = weeks[i]; });
+    // keep an open standings tab open across the 2-minute refresh
+    if (f.view !== "tables" || !$("#sp-body .ltable[data-loaded]")) render();
   };
   await load();
   timer = setInterval(() => { if (location.hash.startsWith("#/sports") && !location.hash.includes("choose")) load(); else clearInterval(timer); }, 120000);
+
   el.onclick = (e) => {
+    const v = e.target.closest("[data-view]");
+    if (v) { f.view = v.dataset.view; return render(); }
+    const sp = e.target.closest("[data-fsport]");
+    if (sp) { f.sport = sp.dataset.fsport; f.league = ""; return render(); }
     const tab = e.target.closest("[data-ltab]");
     if (tab) {
       const sec = tab.closest(".league");
@@ -66,6 +160,9 @@ export async function viewSports(el, parts = []) {
       if (tab.dataset.ltab === "table" && !sec.querySelector(".ltable").dataset.loaded) loadTable(sec);
     }
   };
+  $("#sp-league").onchange = (e) => { f.league = e.target.value; render(); };
+  let deb;
+  $("#sp-q").oninput = (e) => { clearTimeout(deb); deb = setTimeout(() => { f.q = e.target.value.trim(); render(); }, 200); };
 }
 
 function teamCard(tm) {
@@ -83,28 +180,6 @@ function teamCard(tm) {
       const r = me?.winner ? "w" : e.competitors.some((c) => c.winner) ? "l" : "d";
       return `<span class="f-${r}">${esc(t("sports.r." + r))}</span>`; }).join("")}</div>` : ""}
   </div>`;
-}
-
-async function loadLeague(key) {
-  const [sport, league] = key.split("/");
-  const sec = document.querySelector(`.league[data-league="${CSS.escape(key)}"]`);
-  if (!sec) return;
-  try {
-    const wk = await api(`sports/${sport}/${league}/week`);
-    const byDay = {};
-    for (const e of wk.events) (byDay[new Date(e.date).toDateString()] ||= []).push(e);
-    const keepTable = sec.querySelector(".ltable")?.dataset.loaded ? sec.querySelector(".ltable").outerHTML : null;
-    const tableOpen = sec.querySelector('[data-ltab="table"].active');
-    sec.innerHTML = `<div class="league-h">${logo(wk.logo, "big")}<h3>${esc(wk.name)}</h3>
-        <nav class="ltabs"><button data-ltab="matches" class="${tableOpen ? "" : "active"}">${esc(t("sports.matches"))}</button>
-        ${["tennis", "racing", "golf", "mma"].includes(sport) ? "" : `<button data-ltab="table" class="${tableOpen ? "active" : ""}">${esc(t("sports.table"))}</button>`}</nav></div>
-      <div class="lbody" ${tableOpen ? "hidden" : ""}>${Object.entries(byDay).map(([, evs]) => `<div class="mday"><div class="mday-h">${esc(dayLabel(evs[0].date))}</div>
-        ${evs.map((e) => matchRow(e)).join("")}</div>`).join("") || `<p class="meta">${esc(t("sports.nomatch"))}</p>`}</div>
-      ${keepTable || `<div class="ltable" hidden></div>`}`;
-    if (tableOpen) sec.querySelector(".ltable").hidden = false;
-  } catch {
-    sec.innerHTML = `<h3>${esc(league)}</h3><p class="meta">${esc(t("sports.unavailable"))}</p>`;
-  }
 }
 
 async function loadTable(sec) {

@@ -832,5 +832,22 @@
   "md.fund.mixed": "Mixed (sales + ads)",
   "md.fund.ad_funded": "Advertising",
   "md.fund.public_service": "Public service",
-  "md.fund.unknown": "Unknown"
+  "md.fund.unknown": "Unknown",
+  "sec.label": "Sections",
+  "sec.front": "Front page",
+  "sec.hint": "Swipe or use the ← → keys to change section",
+  "sec.sports": "Results, fixtures and tables for your teams",
+  "sports.v.all": "All",
+  "sports.v.mine": "My teams",
+  "sports.v.live": "Live",
+  "sports.v.results": "Results",
+  "sports.v.upcoming": "Upcoming",
+  "sports.v.tables": "Tables",
+  "sports.allsports": "All sports",
+  "sports.allcomps": "All competitions",
+  "sports.findteam": "Find a team…",
+  "sports.nofilter": "Nothing matches these filters.",
+  "sports.none.live": "No match in progress.",
+  "sports.none.results": "No result this week.",
+  "sports.none.upcoming": "No upcoming match this week."
 }

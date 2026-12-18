@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.18.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.19.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -268,7 +268,15 @@ the subject came up week by week on each side. Each story page links to its arch
 
 **Sports** (`#/sports`) shows the week's results and fixtures, standings and team pages for the main
 leagues (Ligue 1, Premier League, Top 14, Champions League, NBA, F1, tennis…), from ESPN's public data,
-no key needed. Pick your favourite teams to see them first.
+no key needed. Pick your favourite teams to see them first. Tabs filter the page: *All*, *My teams*, *Live*,
+*Results*, *Upcoming*, *Tables*, then by sport, competition and team name (kept during the visit). Your teams'
+matches are highlighted.
+
+### Sections
+
+Under the menu, a strip of newspaper sections (Front page, Politics, Health, Sport…). On Today, Latest and In
+brief, move to the next section with a swipe on the phone, the ← → keys, or the buttons at the bottom of the page.
+The Sport section also links to the Sports page.
 
 ### AI analysis (optional)
 

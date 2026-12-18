@@ -782,3 +782,31 @@ table.outlets.md-table td.num { text-align: right; }
 }
 body.is-wide .view { max-width: 1560px; }
 table.outlets.md-table td.nw { white-space: nowrap; }
+
+/* sections strip (newspaper sections) */
+.sections { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; justify-content: safe center; border-bottom: 1px solid var(--rule); margin-top: 6px; }
+.sections::-webkit-scrollbar { display: none; }
+.sections button { flex: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 6px; cursor: pointer;
+  font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.sections button:hover { color: var(--ink); }
+.sections button.active { color: var(--accent); border-bottom-color: var(--accent); }
+#dd-theme { display: none; }
+.sec-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 30px 0 10px; padding-top: 12px; border-top: 3px double var(--ink); }
+.sec-pager button { background: none; border: 1px solid var(--rule); padding: 8px 14px; cursor: pointer; font: 700 13px var(--serif); color: var(--ink); }
+.sec-pager button:hover { border-color: var(--ink); }
+.sec-pager .meta { text-align: center; font-size: 12px; }
+.sec-sport { margin: 6px 0 0; font: 600 14px var(--sans); }
+@media (max-width: 760px) {
+  .sections { justify-content: flex-start; margin: 4px -14px 0; padding: 0 8px; }
+  .sec-pager .meta { display: none; }
+}
+/* sports filters */
+.sp-filters { margin: 6px 0 14px; display: grid; gap: 8px; }
+.sp-views { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--rule); }
+.sp-views button { flex: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 6px; cursor: pointer;
+  font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.sp-views button.active { color: var(--accent); border-bottom-color: var(--accent); }
+.sp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-row input[type=search] { flex: 1 1 180px; }
+.match.mine { background: color-mix(in srgb, var(--accent) 7%, transparent); }

@@ -87,6 +87,11 @@ function renderFilters() {
   $("#dd-zone").classList.toggle("on", zone);
   $("#dd-theme").innerHTML = `🗂 <b>${esc(theme ? t("theme." + state.theme) : t("theme.all"))}</b> ▾`;
   $("#dd-theme").classList.toggle("on", theme);
+  const sec = $("#sections");
+  sec.setAttribute("aria-label", t("sec.label"));
+  sec.innerHTML = [["", t("sec.front")], ...THEMES.map((x) => [x, t("theme." + x)])]
+    .map(([v, l]) => `<button type="button" data-theme="${v}" class="${state.theme === v ? "active" : ""}">${esc(l)}</button>`).join("");
+  sec.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
   const n = zone + theme;
   $("#filter-btn").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg> ${esc(t("filters.button"))}${n ? ` · ${n}` : ""}`;
 }
@@ -117,6 +122,47 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   openPanel(false); $("#more-menu").hidden = true; $("#more-sheet").hidden = true;
 });
+// ---------- sections: go from one section to the next, like turning the pages of a newspaper ----------
+const SECTION_PAGES = ["today", "latest", "summary"];
+const onSectionPage = () => SECTION_PAGES.includes((location.hash.replace(/^#\/?/, "").split("/")[0]) || "today");
+const sectionList = () => ["", ...THEMES];
+function nextSection(d) {
+  const list = sectionList();
+  const i = Math.max(0, list.indexOf(state.theme));
+  return list[(i + d + list.length) % list.length];
+}
+function goSection(theme) {
+  state.theme = theme; localStorage.setItem("cp.theme", theme);
+  renderFilters(); route();
+}
+function sectionPager(view) {
+  const name = (x) => x ? t("theme." + x) : t("sec.front");
+  const prev = nextSection(-1), next = nextSection(1);
+  if (state.theme === "sport") view.insertAdjacentHTML("afterbegin", `<p class="sec-sport"><a href="#/sports">${esc(t("sec.sports"))} →</a></p>`);
+  view.insertAdjacentHTML("beforeend", `<nav class="sec-pager">
+    <button type="button" data-theme="${prev}">‹ ${esc(name(prev))}</button>
+    <span class="meta">${esc(t("sec.hint"))}</span>
+    <button type="button" data-theme="${next}">${esc(name(next))} ›</button></nav>`);
+}
+let touch = null;
+document.addEventListener("touchstart", (e) => {
+  touch = null;
+  if (e.touches.length !== 1 || !onSectionPage() || e.target.closest("input, textarea, select, .table-wrap, .sections, .sheet, .filter-panel, dialog")) return;
+  touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+  const ok = Math.abs(dx) > 80 && Math.abs(dy) < 50 && Date.now() - touch.t < 700;
+  touch = null;
+  if (ok) goSection(nextSection(dx < 0 ? 1 : -1));
+}, { passive: true });
+document.addEventListener("keydown", (e) => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]") || !onSectionPage()) return;
+  goSection(nextSection(e.key === "ArrowRight" ? 1 : -1));
+});
+
 const filterQuery = () => {
   const p = new URLSearchParams();
   if (state.zone !== "all") p.set("zone", state.zone);
@@ -687,6 +733,7 @@ async function route() {
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
     else await viewToday(view);
+    if (SECTION_PAGES.includes(name)) sectionPager(view);
   } catch (err) {
     view.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
   }

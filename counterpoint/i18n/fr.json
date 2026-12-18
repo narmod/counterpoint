@@ -832,5 +832,22 @@
   "md.fund.mixed": "Mixte (ventes + pub)",
   "md.fund.ad_funded": "Publicité",
   "md.fund.public_service": "Service public",
-  "md.fund.unknown": "Inconnu"
+  "md.fund.unknown": "Inconnu",
+  "sec.label": "Rubriques",
+  "sec.front": "À la une",
+  "sec.hint": "Balayez l'écran ou utilisez les flèches ← → pour changer de rubrique",
+  "sec.sports": "Résultats, matchs et classements de vos équipes",
+  "sports.v.all": "Tout",
+  "sports.v.mine": "Mes équipes",
+  "sports.v.live": "En direct",
+  "sports.v.results": "Résultats",
+  "sports.v.upcoming": "À venir",
+  "sports.v.tables": "Classements",
+  "sports.allsports": "Tous les sports",
+  "sports.allcomps": "Toutes les compétitions",
+  "sports.findteam": "Chercher une équipe…",
+  "sports.nofilter": "Rien ne correspond à ces filtres.",
+  "sports.none.live": "Aucun match en cours.",
+  "sports.none.results": "Pas de résultat cette semaine.",
+  "sports.none.upcoming": "Pas de match à venir cette semaine."
 }
