@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.10.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.11.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -16,6 +16,8 @@ media side by side, so you can see who covers a story, with which words, and who
   Sort and filter articles by score, and give your own trust stars to each outlet.
 - **Blind spots**: the stories covered by one camp only, what mainstream media say while no independent outlet
   picks it up, and the reverse.
+- **Behind the news**: wire copies (the same text, word for word, in several outlets), headlines changed after
+  publication with every version, and each outlet's statistics (themes, stories it ignores, own words, speed).
 - **Around me, department, region, country, world**: local articles are placed on the map using the
   official list of French communes, and filtered by a radius around your home.
 - **Themes**: politics, geopolitics, economy, health, technology, science, environment, society, sport, culture…
@@ -164,6 +166,22 @@ kept past the retention period while it is followed.
 **Blind spots** (`#/blindspots`) lists the stories covered by one camp only: on one side what at least two
 mainstream outlets cover while no independent outlet does, on the other the reverse. Outlets are counted once
 however many articles they post. The zone and theme filters apply, and the minimum number of outlets can be raised.
+
+### Behind the news
+
+**Behind the news** (`#/behind`) has three tabs, all computed from the articles collected, without AI:
+
+- **Wire copies**: articles from different outlets whose text is largely the same word for word (4-word
+  shingles, 60 % of the shorter text), usually an agency story reprinted as is. The first published comes first,
+  and agency credits (AFP, Reuters, AP…) are shown.
+- **Changed headlines**: when a feed sends an article already known with another headline or summary, the old
+  version is kept. Every version is listed, with the added words highlighted.
+- **Outlets compared**: a sortable table (articles, share of own texts, texts reprinted by others, agency
+  credits, median delay on a story, changed headlines, independence score).
+
+Each outlet also has its page (`#/source/<id>`, from the Sources list or the score window): themes compared with
+the other outlets, the big stories it does not cover, the words it uses more than others, publication hours,
+and its changed headlines.
 
 ### Sports
 

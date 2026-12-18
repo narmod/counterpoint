@@ -431,6 +431,43 @@ def blindspots(zone: str | None = None, theme: str | None = None, min_outlets: i
     return engine.blindspots(zone=zone, theme=theme, min_outlets=max(1, min(min_outlets, 10)))
 
 
+# -- behind the news: copies, changed headlines, outlets ---------------------------------------
+def _names(rows, key="source_id"):
+    smap = engine.source_map()
+    for r in rows:
+        s = smap.get(r[key], {})
+        r["source_name"], r["camp"] = s.get("name") or r[key], s.get("camp")
+    return rows
+
+
+@app.get("/api/copies")
+def copies(hours: int = 72, source: str | None = None):
+    groups = engine.insight.copies(hours=max(6, min(hours, 24 * 14)))
+    if source:
+        groups = [g for g in groups if any(a["source_id"] == source for a in g["articles"])]
+    for g in groups:
+        _names(g["articles"])
+    return groups[:150]
+
+
+@app.get("/api/headline-changes")
+def headline_changes(source: str | None = None, limit: int = 100):
+    return _names(engine.insight.changes(source=source, limit=min(limit, 500)))
+
+
+@app.get("/api/outlets")
+def outlets_table():
+    return engine.insight.outlets_table()
+
+
+@app.get("/api/sources/{source_id}/stats")
+def source_stats(source_id: str):
+    st = engine.insight.source_stats(source_id)
+    if st is None:
+        raise HTTPException(404)
+    return st
+
+
 @app.get("/api/topics/{topic_id}")
 def topic(topic_id: int):
     t = engine.topic(topic_id)

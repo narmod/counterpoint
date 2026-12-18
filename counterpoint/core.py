@@ -14,6 +14,7 @@ from . import cluster as clustering
 from .classify import themes_for
 from .db import DB
 from .fetcher import fetch_many
+from .insight import Insight
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
 from .scoring import merge_params, score_source
@@ -73,6 +74,7 @@ class Engine:
         self.catalogue = load_catalogue()
         self.last_refresh = 0.0
         self.refreshing = False
+        self.insight = Insight(self)
 
     def load_reference_data(self) -> None:
         self.geo.load()
@@ -376,6 +378,10 @@ class Engine:
 
     def _store(self, items: list[dict], src: dict, feed: dict, meta: dict) -> int:
         home = self.settings.get("home")
+        try:   # an item already known with another headline: keep the old one (see insight.py)
+            self.insight.record_changes(src["id"], items)
+        except Exception:  # noqa: BLE001 - never lose new articles because of this
+            log.exception("headline changes")
         rows = []
         for it in items:
             scope = feed.get("scope") or src.get("scope") or "national"
@@ -409,6 +415,7 @@ class Engine:
         self.db.execute("DELETE FROM articles WHERE published < ? AND id NOT IN (SELECT article_id FROM favorites) "
                         "AND id NOT IN (SELECT article_id FROM story_articles)", (limit,))
         self.db.execute("DELETE FROM article_text WHERE article_id NOT IN (SELECT id FROM articles)")
+        self.db.execute("DELETE FROM title_changes WHERE article_id NOT IN (SELECT id FROM articles)")
 
     # -- topics -----------------------------------------------------------------------
     def rebuild_topics(self) -> int:

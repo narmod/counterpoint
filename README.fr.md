@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.10.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.11.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -16,6 +16,8 @@ les grands médias et les médias indépendants : on voit qui parle d'un sujet, 
   Tri et filtre des articles par note, et étoiles de confiance personnelles pour chaque média.
 - **Angles morts** : les sujets traités par un seul camp, ce dont parlent les grands médias sans aucun
   indépendant, et l'inverse.
+- **Coulisses** : copies de dépêches (le même texte, mot pour mot, dans plusieurs médias), titres modifiés après
+  publication avec toutes les versions, et statistiques de chaque média (thèmes, sujets ignorés, mots, rapidité).
 - **Autour de moi, département, région, pays, monde** : les articles locaux sont placés sur la carte grâce à la
   liste officielle des communes, avec un rayon autour de chez vous.
 - **Thèmes** : politique, géopolitique, économie, santé, technologie, sciences, environnement, société, sport, culture…
@@ -132,6 +134,11 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
 - **Angles morts** (`#/blindspots`) : les sujets couverts par au moins deux grands médias et aucun indépendant,
   et l'inverse. Un média compte une fois même s'il publie plusieurs articles. Les filtres de zone et de thème
   s'appliquent, et le nombre minimum de médias se règle.
+- **Coulisses** (`#/behind`), trois onglets calculés sans IA : *Copies de dépêches* (articles de médias différents
+  dont le texte est en grande partie identique, le premier publié en tête, crédits AFP, Reuters…), *Titres modifiés*
+  (l'ancienne version est gardée quand un flux renvoie un article connu avec un autre titre ou résumé) et
+  *Médias comparés* (tableau triable). Chaque média a sa fiche (`#/source/<id>`, depuis la liste des Sources ou la
+  fenêtre de la note) : thèmes comparés aux autres, grands sujets ignorés, ses mots, heures de publication, titres modifiés.
 - **Sports** (`#/sports`) : résultats et calendrier de la semaine, classements et fiches d'équipe des principales
   ligues, à partir des données publiques d'ESPN (sans clé). Choisissez vos équipes pour les voir en premier.
 - **IA** : *Admin › IA*, choisissez un moteur et collez une clé ; *Lister les modèles* montre ceux que votre clé

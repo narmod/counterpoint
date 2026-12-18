@@ -356,7 +356,7 @@ async function viewSources(el, onlyCountry) {
     `<button class="chip" data-country="${esc(c)}" aria-pressed="${c === pick}">${esc(label)} <span class="meta">${n}</span></button>`).join("")}</div>`;
   const row = (s) => `<div class="source">
       <label class="switch"><input type="checkbox" data-toggle="${esc(s.id)}" ${s.enabled ? "checked" : ""} aria-label="${esc(s.name)}"><span></span></label>
-      <div class="name"><a href="${safeUrl(s.site)}" target="_blank" rel="noopener">${esc(s.name)}</a> ${scoreBadge(s)}
+      <div class="name"><a href="#/source/${esc(s.id)}">${esc(s.name)}</a> <a class="meta" href="${safeUrl(s.site)}" target="_blank" rel="noopener" aria-label="${esc(t("bh.src.site"))}">↗</a> ${scoreBadge(s)}
         <span class="trust-set" title="${esc(t("trust.set"))}">${[1, 2, 3, 4, 5].map((n) =>
           `<button data-trust="${esc(s.id)}" data-n="${n}" class="${(s.trust || 0) >= n ? "on" : ""}" aria-label="${esc(t("trust.title", { n }))}">★</button>`).join("")}</span></div>
       <div class="sub">${esc([s.country ? countryName(s.country) : "", t("paywall." + (s.paywall || "unknown")),
@@ -540,6 +540,7 @@ document.addEventListener("click", (e) => {
     <p class="meta">${esc(t("score.help"))}</p>
     <ul>${ind.reasons.map((r) => `<li>${esc(t("score.reason." + r.key))} <b>${r.value > 0 && r.key.startsWith("owner") ? "+" : ""}${r.key.startsWith("owner") || r.key === "press_aid" ? r.value : ""}</b>${link(r.evidence)}</li>`).join("")}</ul>
     ${s.owners?.ultimate?.length ? `<p><b>${esc(t("score.owners"))}</b> : ${s.owners.ultimate.map((o) => esc(o.name)).join(", ")}</p>` : ""}
+    <p><a class="btn" href="#/source/${esc(s.id)}">${esc(t("bh.src.open"))}</a></p>
     <p class="meta"><a href="https://github.com/narmod/counterpoint/issues/new?title=${encodeURIComponent("Score: " + s.name)}" target="_blank" rel="noopener">${esc(t("score.report"))} ↗</a></p>`;
   document.body.append(dlg);
   dlg.showModal();
@@ -598,6 +599,8 @@ async function route() {
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
     else if (name === "story") await (await import("./story.js")).viewStory(view, arg);
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
+    else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1));
+    else if (name === "source") await (await import("./behind.js")).viewSource(view, decodeURIComponent(arg));
     else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
