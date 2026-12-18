@@ -3,44 +3,121 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
+*[Version française](README.fr.md)* · Current version: **0.9.0** · Licence AGPL-3.0
+
+## What it does
+
 - **The essentials**: a front page of the stories covered by the most outlets, laid out like a newspaper.
 - **Compare**: each story opens on two columns, mainstream media on one side, independent media on the other,
   plus a third column *“Seen from the country concerned”* with that country's own press.
 - **In short, without AI**: the most representative sentences from all the articles (TextRank), the names and
   figures every source agrees on, and the words each side uses more than the other.
-- **Financial independence score**: who pays for each newsroom. The more an outlet lives on its readers,
-  the higher; the more it depends on a billionaire, a group, the State or advertising, the lower.
-  Every point comes with its reason and its source. It measures money, not truth.
+- **Financial independence score**: who pays for each newsroom (details below). It measures money, not truth.
+  Sort and filter articles by score, and give your own trust stars to each outlet.
 - **Around me, department, region, country, world**: local articles are placed on the map using the
   official list of French communes, and filtered by a radius around your home.
-- **Themes**: politics, geopolitics, economy, health, technology, science, environment, society…
-- **Sources in one click**: switch outlets on or off, move them between camps, or paste any website address
-  and Counterpoint finds its RSS feed.
-- **Multilingual**: English and French to start; adding a language means translating one JSON file.
+- **Themes**: politics, geopolitics, economy, health, technology, science, environment, society, sport, culture…
+- **155 outlets, one file per country**, easy to switch on or off; paste any website address and Counterpoint
+  finds its RSS feed.
+- **Reader mode**: the full text inside the app when the article is freely published, otherwise its opening
+  and a link. Foreign articles are translated.
+- **Investigate**: one subject searched as widely as possible (collected articles, Google News in several
+  countries, GDELT world press, Wikipedia), kept as a case file.
+- **Alerts and followed stories**: keyword alerts and stories followed over weeks, with phone notifications.
+- **Sports**: scores, fixtures and standings for football, rugby, basketball, F1, tennis… and your teams.
+- **Optional AI**: analysis of a story, synthesis of an investigation and a daily brief, with the engine of
+  your choice (Mistral, Claude, ChatGPT, Gemini, any compatible service, or a local Ollama). Off by default.
+- **Installable app**: on a phone or a computer, with offline reading.
+- **Multilingual**: English and French; adding a language means translating one JSON file.
 
-Counterpoint only shows headlines and short excerpts, and always links to the original article.
+Counterpoint only shows headlines and short excerpts in its lists, and always links to the original article.
 
-## Run it
+## Install
+
+Counterpoint is one Docker image, `ghcr.io/narmod/counterpoint:latest` (amd64 and arm64), listening on port
+**8780** and keeping everything in **`/data`**. Put `/data` on a folder you back up.
+
+### Quick try (any computer with Docker)
 
 ```bash
 docker run -d --name counterpoint -p 8780:8780 -v counterpoint-data:/data ghcr.io/narmod/counterpoint:latest
 ```
 
-Then open http://localhost:8780, go to **Settings**, enter your town, and pick your sources.
+Open http://localhost:8780 and go to **Settings** (your country, your town, the radius around you).
+The first refresh of all feeds takes a minute or two.
 
-With Docker Compose (QNAP Container Station, Synology, Unraid…), see [`docker-compose.yml`](docker-compose.yml).
-Keep `/data` on a folder you back up: it holds the database and the cached reference data.
+### On a NAS (QNAP, Synology, Unraid…) with Docker Compose
+
+1. Create a folder for the data, e.g. `/share/Container/counterpoint` on a QNAP.
+2. **QNAP Container Station**: *Applications › Create*, name it `counterpoint`, paste
+   [`docker-compose.yml`](docker-compose.yml), *Validate*, *Create*.
+   **Synology Container Manager**: *Project › Create*, same file (change the data path to e.g. `/volume1/docker/counterpoint`).
+   **Elsewhere**: `docker compose up -d` next to the file.
+3. Open `http://<your-nas>:8780`.
+
+The compose file also starts **LibreTranslate** (open source translation that runs at home). Its first start
+downloads the language models (2-3 GB, 10-30 minutes). Don't need translation? Delete the `libretranslate`
+block and pick another engine, or none, in *Admin › Translation*.
+
+To protect the admin page, set `COUNTERPOINT_ADMIN_PASSWORD` in the compose file. Without it, anyone who can
+reach the app can change its settings: fine on a home network, not on the internet.
+
+### Updates
+
+- **By hand**: pull the new image and recreate the container (`docker compose pull && docker compose up -d`,
+  or *Recreate* in Container Station). Data stays in `/data`.
+- **Automatically**: [`deploy/auto-update.yml`](deploy/auto-update.yml) is a tiny second application
+  (`docker:cli`) that checks every hour for a new image and recreates the `counterpoint` container only.
+  It needs the Docker socket; keep its copy of the compose file identical to yours. Stop or remove it to go
+  back to manual updates.
+
+### On your phone (installable app)
+
+Open Counterpoint in the phone's browser, then:
+
+- **iPhone / iPad**: Safari › *Share* › *Add to Home Screen*.
+- **Android**: Chrome › menu ⋮ › *Install app* (or *Add to Home screen*).
+- **Computer**: the install icon in the address bar (Chrome, Edge).
+
+It then opens full screen like an app, with shortcuts to Latest, Alerts, Saved and Sports.
+
+**Offline reading** (pages already opened, saved articles, and *Settings › Prepare for offline reading*)
+needs the app to be served over **HTTPS**: browsers only allow it on secure addresses. Over plain
+`http://` on your home network the home-screen icon works, but the phone needs the network.
+Ways to get HTTPS: a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Traefik), or
+`tailscale serve` (also gives access away from home).
+
+### Without Docker
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e .[dev]
+COUNTERPOINT_DATA=./data counterpoint      # http://localhost:8780
+pytest -q
+```
+
+### Environment variables
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `COUNTERPOINT_DATA` | `/data` in the image | database, settings, cached reference data |
+| `COUNTERPOINT_ADMIN_PASSWORD` | empty | password for the admin page |
+| `PORT` / `HOST` | `8780` / `0.0.0.0` | where the web server listens |
+| `TZ` | UTC | time zone for dates and the daily brief |
+| `LOG_LEVEL` | `INFO` | logging |
+
+API keys (translation, AI) are never set in variables: paste them in the admin page. They stay in the
+database, are never shown again, and are left out of configuration exports.
+
+## Using it
 
 ### Admin page
 
 **Admin** (`#/admin`) edits everything without touching files: each source (name, side, scope, region,
 paywall, RSS feeds with a test button, owners, funding and press aid with evidence links), the advanced
-settings (refresh, retention, how articles are grouped into topics), the independence score scale, and a
-backup / restore of the whole configuration. Changes are stored in `/data`; the shipped catalogue is never
-modified, and "Back to the original entry" undoes an edit.
-
-Set `COUNTERPOINT_ADMIN_PASSWORD` to protect it. Without it, anyone who can reach the app can open the
-admin page, which is fine on a home network but not on the internet.
+settings (refresh every 20 min, 7-day retention, how articles are grouped into topics), the independence
+score scale, translation, AI, notifications, and a backup / restore of the whole configuration. Changes are
+stored in `/data`; the shipped catalogue is never modified, and "Back to the original entry" undoes an edit.
 
 ### Countries
 
@@ -57,23 +134,43 @@ translated into each language), [GDELT](https://www.gdeltproject.org/) (world pr
 last 3 months) and Wikipedia for background. Results are deduplicated, foreign headlines translated,
 grouped into events, and shown as a timeline, mainstream / independent / foreign columns, outlets,
 countries and the names most often quoted. Each investigation is kept as a case file (export to
-Markdown or CSV). No AI.
+Markdown or CSV).
 
 ### Translation
 
 Foreign headlines and articles are translated into the interface language. The engine is chosen in
-**Admin > Translation**: LibreTranslate (default, open source, the `libretranslate` service of
+**Admin › Translation**: LibreTranslate (default, open source, the `libretranslate` service of
 `docker-compose.yml`), DeepL or Microsoft Translator (your own API key), Google Translate (no key,
 unofficial) or none. Translations are cached in the database.
 
-### Without Docker
+### Alerts
 
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e .[dev]
-COUNTERPOINT_DATA=./data counterpoint      # http://localhost:8780
-pytest -q
-```
+**Alerts** (`#/watch`) are saved keyword searches checked after every refresh, with a count of new articles.
+Alerts marked 🔔 push a notification after each refresh: set an [ntfy](https://ntfy.sh) topic or a JSON webhook
+(Home Assistant `/api/webhook/<id>`, n8n…) in **Admin › Notifications**.
+
+### Followed stories
+
+On a story page, **Follow this story** keeps it over days and weeks, even after it leaves the front page. After
+every refresh it takes in the topics that continue it (shared articles) and new articles that use its key words.
+Its page (`#/story/<id>`) shows the timeline day by day with the names that appear, which outlets still cover it
+and which stopped, an optional AI account of how it evolved, and notifications like alerts. Its articles are
+kept past the retention period while it is followed.
+
+### Sports
+
+**Sports** (`#/sports`) shows the week's results and fixtures, standings and team pages for the main
+leagues (Ligue 1, Premier League, Top 14, Champions League, NBA, F1, tennis…), from ESPN's public data,
+no key needed. Pick your favourite teams to see them first.
+
+### AI analysis (optional)
+
+Off by default: Counterpoint's own digest needs no AI. In **Admin › AI**, choose an engine and paste a key:
+Mistral AI, Anthropic's Claude, OpenAI (ChatGPT), Google Gemini, any OpenAI-compatible service (DeepSeek, Groq,
+OpenRouter, LM Studio…) or a local Ollama server (nothing leaves home). *List models* shows what your key can
+use. The AI then writes, on demand, the analysis of a story (consensus, divergences between mainstream and
+independent outlets, angles, open questions), the synthesis of an investigation, the account of a followed
+story, and today's brief. Answers are cached in the database.
 
 ## How it works
 
@@ -106,31 +203,10 @@ Scores marked ≈ are estimates waiting for published figures. Found a mistake? 
 ## Roadmap
 
 - Home Assistant add-on (same image) with sensors and a dashboard card
-- Optional AI summary of what differs between the two sides (Claude or a local model)
+- Fact-checks shown next to the stories they concern
 - More languages and country catalogues
 
 ## Licence
 
-AGPL-3.0. Ownership data © Le Monde diplomatique & Acrimed; commune data © Etalab (Licence Ouverte).
-
-## AI analysis (optional)
-
-Off by default: Counterpoint's own digest needs no AI. In **Admin › AI**, choose an engine and paste a key:
-Mistral AI, Anthropic's Claude, OpenAI (ChatGPT), Google Gemini, any OpenAI-compatible service (DeepSeek, Groq,
-OpenRouter, LM Studio…) or a local Ollama server (nothing leaves home). The AI then writes, on demand,
-the analysis of a story (consensus, divergences between mainstream and independent outlets, angles, open
-questions), the synthesis of an investigation, and today's brief. Answers are cached in the database.
-
-## Alerts
-
-**Alerts** (`#/watch`) are saved keyword searches checked after every refresh, with a count of new articles.
-Alerts marked 🔔 push a notification after each refresh: set an [ntfy](https://ntfy.sh) topic or a JSON webhook
-(Home Assistant `/api/webhook/<id>`, n8n…) in **Admin › Notifications**.
-
-## Followed stories
-
-On a story page, **Follow this story** keeps it over days and weeks, even after it leaves the front page. After
-every refresh it takes in the topics that continue it (shared articles) and new articles that use its key words.
-Its page (`#/story/<id>`) shows the timeline day by day with the names that appear, which outlets still cover it
-and which stopped, an optional AI account of how it evolved, and notifications like alerts. Its articles are
-kept past the retention period while it is followed.
+AGPL-3.0. Ownership data © Le Monde diplomatique & Acrimed; commune data © Etalab (Licence Ouverte);
+sports data from ESPN's public endpoints.
