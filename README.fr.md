@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.9.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.10.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -14,6 +14,8 @@ les grands médias et les médias indépendants : on voit qui parle d'un sujet, 
   lesquels tout le monde s'accorde, et les mots que chaque camp emploie plus que l'autre.
 - **Note d'indépendance financière** : qui paie chaque rédaction (détail plus bas). Elle mesure l'argent, pas la vérité.
   Tri et filtre des articles par note, et étoiles de confiance personnelles pour chaque média.
+- **Angles morts** : les sujets traités par un seul camp, ce dont parlent les grands médias sans aucun
+  indépendant, et l'inverse.
 - **Autour de moi, département, région, pays, monde** : les articles locaux sont placés sur la carte grâce à la
   liste officielle des communes, avec un rayon autour de chez vous.
 - **Thèmes** : politique, géopolitique, économie, santé, technologie, sciences, environnement, société, sport, culture…
@@ -127,6 +129,9 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   *Admin › Notifications*.
 - **Sujets suivis** : *Suivre ce sujet* le garde des jours et des semaines ; sa page (`#/story/<id>`) montre la
   chronologie jour par jour, les nouveaux noms, les médias qui continuent ou ont arrêté d'en parler, et un récit IA facultatif.
+- **Angles morts** (`#/blindspots`) : les sujets couverts par au moins deux grands médias et aucun indépendant,
+  et l'inverse. Un média compte une fois même s'il publie plusieurs articles. Les filtres de zone et de thème
+  s'appliquent, et le nombre minimum de médias se règle.
 - **Sports** (`#/sports`) : résultats et calendrier de la semaine, classements et fiches d'équipe des principales
   ligues, à partir des données publiques d'ESPN (sans clé). Choisissez vos équipes pour les voir en premier.
 - **IA** : *Admin › IA*, choisissez un moteur et collez une clé ; *Lister les modèles* montre ceux que votre clé

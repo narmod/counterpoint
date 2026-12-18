@@ -426,6 +426,11 @@ def topics(zone: str | None = None, theme: str | None = None, limit: int = 20):
     return engine.topics(zone=zone, theme=theme, limit=min(limit, 60))
 
 
+@app.get("/api/blindspots")
+def blindspots(zone: str | None = None, theme: str | None = None, min_outlets: int = 2):
+    return engine.blindspots(zone=zone, theme=theme, min_outlets=max(1, min(min_outlets, 10)))
+
+
 @app.get("/api/topics/{topic_id}")
 def topic(topic_id: int):
     t = engine.topic(topic_id)

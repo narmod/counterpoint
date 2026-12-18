@@ -560,3 +560,22 @@ body.standalone .colophon { padding-bottom: max(16px, env(safe-area-inset-bottom
   body.standalone .masthead { position: sticky; top: 0; z-index: 20; background: var(--paper); }
   body.standalone .tagline { display: none; }
 }
+
+/* ---------- blind spots ---------- */
+.intro { color: var(--ink-2); max-width: 760px; margin: 0 0 18px; }
+.bs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px; }
+.bs-col.independent { border-left: 1px solid var(--rule); padding-left: 34px; }
+.bs-h { font: 700 14px var(--sans); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 4px;
+  padding-bottom: 6px; border-bottom: 3px solid var(--main); }
+.bs-col.mainstream .bs-h { color: var(--main); }
+.bs-col.independent .bs-h { color: var(--indie); border-color: var(--indie); }
+.bs-h .count { font-weight: 500; color: var(--ink-3); }
+.bs-item { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.bs-item h3 { margin: 4px 0 6px; font-size: 19px; line-height: 1.25; }
+.bs-item h3 a { text-decoration: none; color: var(--ink); }
+.bs-item p { margin: 0 0 6px; color: var(--ink-2); }
+.bs-silent { margin-top: 6px; font: 13px var(--sans); color: var(--accent); }
+@media (max-width: 760px) {
+  .bs-cols { grid-template-columns: 1fr; }
+  .bs-col.independent { border-left: 0; padding-left: 0; margin-top: 26px; }
+}

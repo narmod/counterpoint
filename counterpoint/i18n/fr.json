@@ -528,5 +528,17 @@
   "pwa.noHttps": "La lecture hors ligne demande une adresse sécurisée (https). Avec http://, l'icône sur l'écran d'accueil fonctionne, mais il faut le réseau de la maison.",
   "pwa.offline": "Hors ligne : affichage de la copie gardée sur l'appareil",
   "pwa.offlineSince": "Hors ligne : copie du {when}",
-  "pwa.notStored": "Pas disponible hors ligne : cette page n'a pas encore été ouverte sur cet appareil."
+  "pwa.notStored": "Pas disponible hors ligne : cette page n'a pas encore été ouverte sur cet appareil.",
+  "nav.blindspots": "Angles morts",
+  "bs.title": "Angles morts",
+  "bs.intro": "Les sujets traités par un seul camp. À gauche, ce dont parlent les grands médias sans qu'aucun indépendant ne le reprenne ; à droite, l'inverse. Cela ne dit pas qui a raison : cela montre ce que chaque camp choisit de mettre en avant, ou de laisser de côté.",
+  "bs.min": "Au moins",
+  "bs.outlets": "{n} médias",
+  "bs.none": "Aucun sujet de ce côté pour l'instant.",
+  "bs.only.mainstream": "Seulement chez les grands médias",
+  "bs.only.independent": "Seulement chez les indépendants",
+  "bs.only.mainstream.help": "Aucun média indépendant n'en parle.",
+  "bs.only.independent.help": "Aucun grand média n'en parle.",
+  "bs.silent.independent": "Silence des {n} médias indépendants suivis",
+  "bs.silent.mainstream": "Silence des {n} grands médias suivis"
 }

@@ -528,5 +528,17 @@
   "pwa.noHttps": "Offline reading needs a secure address (https). With http://, the home-screen icon works, but only on your home network.",
   "pwa.offline": "Offline: showing the copy kept on this device",
   "pwa.offlineSince": "Offline: copy from {when}",
-  "pwa.notStored": "Not available offline: this page has not been opened on this device yet."
+  "pwa.notStored": "Not available offline: this page has not been opened on this device yet.",
+  "nav.blindspots": "Blind spots",
+  "bs.title": "Blind spots",
+  "bs.intro": "Stories covered by one camp only. On the left, what mainstream media talk about while no independent outlet picks it up; on the right, the reverse. It doesn't say who is right: it shows what each camp chooses to put forward, or to leave aside.",
+  "bs.min": "At least",
+  "bs.outlets": "{n} outlets",
+  "bs.none": "No story on this side for now.",
+  "bs.only.mainstream": "Only in mainstream media",
+  "bs.only.independent": "Only in independent media",
+  "bs.only.mainstream.help": "No independent outlet covers it.",
+  "bs.only.independent.help": "No mainstream outlet covers it.",
+  "bs.silent.independent": "Silence from the {n} independent outlets followed",
+  "bs.silent.mainstream": "Silence from the {n} mainstream outlets followed"
 }

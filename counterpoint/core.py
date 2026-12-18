@@ -553,6 +553,40 @@ class Engine:
             t["preview"] = preview
         return out
 
+    def blindspots(self, zone=None, theme=None, min_outlets=2, limit=40) -> dict:
+        """Stories covered by one camp only: what mainstream outlets talk about and independents ignore, and
+        the reverse. Counted in distinct outlets, so one outlet posting five times is still one voice."""
+        smap = self.source_map()
+        outlets: dict[int, dict[str, set]] = {}
+        for r in self.db.query("SELECT topic_id, source_id FROM articles WHERE topic_id IS NOT NULL"):
+            camp = smap.get(r["source_id"], {"camp": "mainstream"}).get("camp")
+            if camp in ("mainstream", "independent"):
+                outlets.setdefault(r["topic_id"], {"mainstream": set(), "independent": set()})[camp].add(r["source_id"])
+        enabled = {c: sorted((s for s in self.sources() if s["enabled"] and s.get("camp") == c
+                              and s.get("scope") in ("national", "international")),
+                             key=lambda s: (not s.get("default"), s.get("name") or ""))
+                   for c in ("mainstream", "independent")}
+        out = {"mainstream": [], "independent": []}
+        for t in self.topics(zone=zone, theme=theme, limit=100000):
+            o = outlets.get(t["id"])
+            if not o:
+                continue
+            for side, other in (("mainstream", "independent"), ("independent", "mainstream")):
+                if len(o[side]) >= min_outlets and not o[other]:
+                    out[side].append({
+                        "id": t["id"], "title": t["title"], "themes": t["themes"], "last_ts": t["last_ts"],
+                        "article_count": t["article_count"], "outlets": len(o[side]),
+                        "names": sorted(smap.get(i, {}).get("name") or i for i in o[side])[:8],
+                        "summary": ((t.get("digest") or {}).get("summary") or [{}])[0].get("text"),
+                        # a few outlets of the other camp that said nothing (all of them did, by definition)
+                        "silent": [x["name"] for x in enabled[other]][:6],
+                    })
+        for side in out:
+            out[side].sort(key=lambda x: (-x["outlets"], -x["last_ts"]))
+            out[side] = out[side][:limit]
+        out["enabled"] = {c: len(v) for c, v in enabled.items()}
+        return out
+
     def topic(self, topic_id: int) -> dict | None:
         rows = self.db.query("SELECT * FROM topics WHERE id=?", (topic_id,))
         if not rows:

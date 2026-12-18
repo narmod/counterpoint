@@ -582,7 +582,7 @@ async function route() {
   const name = page || "today";
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   document.body.classList.toggle("is-admin", name === "admin");
-  $("#filters").classList.toggle("hidden", !["today", "latest"].includes(name));
+  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots"].includes(name));
   document.body.classList.toggle("is-wide", name === "investigate");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
@@ -598,6 +598,7 @@ async function route() {
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
     else if (name === "story") await (await import("./story.js")).viewStory(view, arg);
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
+    else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));
     else await viewToday(view);

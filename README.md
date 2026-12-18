@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.9.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.10.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -14,6 +14,8 @@ media side by side, so you can see who covers a story, with which words, and who
   figures every source agrees on, and the words each side uses more than the other.
 - **Financial independence score**: who pays for each newsroom (details below). It measures money, not truth.
   Sort and filter articles by score, and give your own trust stars to each outlet.
+- **Blind spots**: the stories covered by one camp only, what mainstream media say while no independent outlet
+  picks it up, and the reverse.
 - **Around me, department, region, country, world**: local articles are placed on the map using the
   official list of French communes, and filtered by a radius around your home.
 - **Themes**: politics, geopolitics, economy, health, technology, science, environment, society, sport, culture…
@@ -156,6 +158,12 @@ every refresh it takes in the topics that continue it (shared articles) and new 
 Its page (`#/story/<id>`) shows the timeline day by day with the names that appear, which outlets still cover it
 and which stopped, an optional AI account of how it evolved, and notifications like alerts. Its articles are
 kept past the retention period while it is followed.
+
+### Blind spots
+
+**Blind spots** (`#/blindspots`) lists the stories covered by one camp only: on one side what at least two
+mainstream outlets cover while no independent outlet does, on the other the reverse. Outlets are counted once
+however many articles they post. The zone and theme filters apply, and the minimum number of outlets can be raised.
 
 ### Sports
 
