@@ -55,6 +55,10 @@ async def _scheduler():
         try:
             result = await engine.refresh()
             log.info("refresh: %s", result)
+            try:
+                log.info("removed articles: %s", await engine.removed.check())
+            except Exception:  # noqa: BLE001 - never block the refresh loop
+                log.exception("removed check")
             grown = stories.grow()
             if grown:
                 log.info("followed stories: %s", grown)
@@ -485,6 +489,11 @@ def source_stats(source_id: str):
 
 
 # -- explore: trends, names, words, dates to come, the reader's diet ---------------------------------------
+@app.get("/api/removed")
+def removed(days: int = 60):
+    return engine.removed.list(days=max(1, min(days, 400)))
+
+
 @app.get("/api/trends")
 def trends(hours: int = 24):
     return engine.explore.trends(hours=max(6, min(hours, 72)))

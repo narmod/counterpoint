@@ -9,6 +9,8 @@ Where it searches (all free, no account):
 - Wikipedia, for background on the subject;
 - SearXNG, an open-source metasearch engine run on the same machine (Bing, DuckDuckGo, Qwant, Mojeek,
   Brave…), so the search does not depend on Google alone (see searx.py);
+- open networks, kept apart as unverified: Mastodon (hashtags), Bluesky, Lemmy, Reddit, Hacker News and
+  PeerTube videos (SepiaSearch), all through their public interfaces, without an account;
 - the search page of each enabled outlet, when it offers results as a feed (WordPress sites, most
   independent outlets), which finds articles that search engines rank low.
 
@@ -44,7 +46,7 @@ GOOGLE_WINDOWS = 4         # at most this many date windows per Google edition
 DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT"]
 MAX_EDITIONS = 8
 MAX_TRANSLATED = 400       # headlines translated per investigation
-GROUPS = ("mainstream", "independent", "foreign", "other")
+GROUPS = ("mainstream", "independent", "foreign", "other", "social")
 
 GDELT_LANGS = {
     "english": "en", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "portuguese": "pt",
@@ -114,6 +116,7 @@ def clean_params(p: dict, home_country: str = "FR") -> dict:
         "wikipedia": bool(p.get("wikipedia", True)),
         "searx": bool(p.get("searx", True)),
         "outlets": bool(p.get("outlets", True)),
+        "social": bool(p.get("social", True)),
         "translate": bool(p.get("translate", True)),
         "lang": (p.get("lang") or "fr")[:5],
         "name": (p.get("name") or "").strip()[:120],
@@ -426,6 +429,141 @@ class Investigation:
         await asyncio.gather(*(one(s) for s in outlets[:120]))
         st.update(status="done", count=counts["n"], outlets=counts["answered"])
 
+    # -- open networks (unverified, kept apart) ---------------------------------------------------
+    MASTODON = ("mastodon.social", "piaille.fr", "mamot.fr")
+
+    def _social_query(self) -> str:
+        p = self.p
+        return " ".join(x for x in (f'"{p["exact"]}"' if p["exact"] else "", p["all"]) if x).strip() \
+            or " ".join(_terms(p["any"])[:3])
+
+    async def _json(self, client: httpx.AsyncClient, url: str, params: dict | None = None):
+        r = await client.get(url, params=params, timeout=20, headers={"Accept": "application/json"})
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        return r.json()
+
+    def _add_social(self, network: str, url: str, text: str, author: str, published, extra: dict | None = None) -> bool:
+        a = datetime.strptime(self.p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        b = datetime.strptime(self.p["date_to"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
+        if isinstance(published, str):
+            try:
+                published = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                return False
+        if not url or not text or not published or not (a <= published < b):
+            return False
+        seen = self.__dict__.setdefault("_social_seen", set())
+        if url in seen:
+            return False
+        seen.add(url)
+        if not matches_loose({"title": text, "summary": ""}, self.p):
+            return False
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+        self.add({"url": url, "title": text[:160] + ("…" if len(text) > 160 else ""), "summary": text[160:600],
+                  "image": None, "published": published, "lang": None, "source_name": f"{network} · {author}"[:80],
+                  "source_id": None, "domain": _domain(url), "country": None, "social": network, **(extra or {})},
+                 f"social:{network}")
+        return True
+
+    async def search_social(self, client: httpx.AsyncClient) -> None:
+        st = self.step("social", "social")
+        q = self._social_query()
+        st["query"] = q
+        counts: dict[str, int] = {}
+        errors: dict[str, str] = {}
+        tags = {re.sub(r"[^\w]", "", t) for t in [self.p["exact"].replace(" ", "")] + _terms(self.p["all"]) if t}
+        tags = [t for t in tags if len(t) >= 4][:3]
+
+        async def mastodon():
+            n, ok, last = 0, False, None
+            for host in self.MASTODON:
+                for tag in tags:
+                    try:
+                        posts = await self._json(client, f"https://{host}/api/v1/timelines/tag/{quote_plus(tag)}",
+                                                 {"limit": 40})
+                        ok = True
+                    except Exception as exc:  # noqa: BLE001 - another instance may answer
+                        last = exc
+                        continue
+                    for post in posts:
+                        acc = post.get("account") or {}
+                        n += self._add_social("Mastodon", post.get("url") or post.get("uri"), post.get("content") or "",
+                                              acc.get("acct") or "", post.get("created_at"))
+            if not ok and last:
+                raise last
+            return n
+
+        async def bluesky():
+            d = await self._json(client, "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts",
+                                 {"q": q, "limit": 50, "sort": "latest", "since": self.p["date_from"] + "T00:00:00Z"})
+            n = 0
+            for post in d.get("posts") or []:
+                handle = (post.get("author") or {}).get("handle") or ""
+                rkey = (post.get("uri") or "").rsplit("/", 1)[-1]
+                rec = post.get("record") or {}
+                n += self._add_social("Bluesky", f"https://bsky.app/profile/{handle}/post/{rkey}", rec.get("text") or "",
+                                      handle, rec.get("createdAt") or post.get("indexedAt"))
+            return n
+
+        async def lemmy():
+            d = await self._json(client, "https://lemmy.world/api/v3/search",
+                                 {"q": q, "type_": "Posts", "sort": "New", "limit": 50})
+            n = 0
+            for x in d.get("posts") or []:
+                post, comm = x.get("post") or {}, x.get("community") or {}
+                n += self._add_social("Lemmy", post.get("ap_id") or post.get("url"),
+                                      (post.get("name") or "") + ". " + (post.get("body") or ""), comm.get("name") or "",
+                                      post.get("published"))
+            return n
+
+        async def reddit():
+            d = await self._json(client, "https://www.reddit.com/search.json",
+                                 {"q": q, "sort": "new", "t": "year", "limit": 50})
+            n = 0
+            for c in (d.get("data") or {}).get("children") or []:
+                x = c.get("data") or {}
+                n += self._add_social("Reddit", "https://www.reddit.com" + (x.get("permalink") or ""),
+                                      (x.get("title") or "") + ". " + (x.get("selftext") or ""),
+                                      "r/" + (x.get("subreddit") or ""), x.get("created_utc"))
+            return n
+
+        async def hackernews():
+            a = int(datetime.strptime(self.p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
+            d = await self._json(client, "https://hn.algolia.com/api/v1/search_by_date",
+                                 {"query": q, "tags": "story", "numericFilters": f"created_at_i>{a}", "hitsPerPage": 50})
+            n = 0
+            for x in d.get("hits") or []:
+                n += self._add_social("Hacker News", f"https://news.ycombinator.com/item?id={x.get('objectID')}",
+                                      x.get("title") or "", x.get("author") or "", x.get("created_at_i"),
+                                      {"link": x.get("url")})
+            return n
+
+        async def peertube():
+            d = await self._json(client, "https://sepiasearch.org/api/v1/search/videos",
+                                 {"search": q, "sort": "-publishedAt", "count": 50,
+                                  "startDate": self.p["date_from"] + "T00:00:00Z"})
+            n = 0
+            for v in d.get("data") or []:
+                ch = (v.get("channel") or {}).get("displayName") or ""
+                n += self._add_social("PeerTube", v.get("url"), (v.get("name") or "") + ". " + (v.get("description") or ""),
+                                      ch, v.get("publishedAt"))
+            return n
+
+        jobs = {"Mastodon": mastodon, "Bluesky": bluesky, "Lemmy": lemmy, "Reddit": reddit,
+                "Hacker News": hackernews, "PeerTube": peertube}
+        if not tags:
+            jobs.pop("Mastodon")
+
+        async def run(name, fn):
+            try:
+                counts[name] = await fn()
+            except Exception as exc:  # noqa: BLE001 - one network down must not stop the others
+                errors[name] = str(exc)[:60] or type(exc).__name__
+        await asyncio.gather(*(run(k, f) for k, f in jobs.items()))
+        total = sum(counts.values())
+        st.update(status="error" if errors and not counts else "done", count=total, networks=counts, errors=errors)
+
     async def search_gdelt(self, client: httpx.AsyncClient) -> None:
         st = self.step("gdelt", "gdelt")
         query = gdelt_query(self.p)
@@ -552,7 +690,7 @@ class Investigation:
         for lang, items in by_lang.items():
             res = await self.translator.translate([it["title"] for it in items], target, lang)
             for it, tr in zip(items, res):
-                if tr:
+                if tr and tr.strip() != it["title"].strip():
                     it["title_tr"] = tr
                     n += 1
             st["count"] = n
@@ -564,7 +702,9 @@ class Investigation:
             it["id"] = i
             src = self.smap.get(it.get("source_id")) if it.get("source_id") else None
             country = it.get("country")
-            if country and country != self.home_country:
+            if it.get("social"):
+                it["group"] = "social"
+            elif country and country != self.home_country:
                 it["group"] = "foreign"
             elif src:
                 it["group"] = src.get("camp") or "other"
@@ -671,6 +811,8 @@ class Investigation:
                 jobs.append(self.search_searx(client))
             if p["outlets"]:
                 jobs.append(self.search_outlets(client))
+            if p["social"]:
+                jobs.append(self.search_social(client))
             await asyncio.gather(*jobs, return_exceptions=True)
         for st in self.steps:
             if st["status"] == "running":

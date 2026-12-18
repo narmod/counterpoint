@@ -141,6 +141,7 @@ function marks(a) {
   else if (c?.reprinted) out.push(`<a class="mark reprinted" href="#/behind/copies">${esc(t("mark.reprinted", { n: c.reprinted }))}</a>`);
   const wire = a.wire || c?.wire;
   if (wire) out.push(`<span class="mark wire">${esc(t("mark.wire", { w: wire }))}</span>`);
+  if (a.removed) out.push(`<a class="mark removed" href="#/removed">${esc(t("mark.removed"))}</a>`);
   if (a.headline_changed) out.push(`<a class="mark changed" href="#/source/${esc(a.source_id)}">${esc(t("mark.changed"))}</a>`);
   return out.length ? `<div class="marks">${out.join("")}</div>` : "";
 }
@@ -606,7 +607,7 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, arg] = hash.split("/");
   const name = page || "today";
-  const navName = ["trends", "people", "person", "words", "agenda", "diet", "blindspots", "behind", "archive", "source"].includes(name) ? "explore" : name;
+  const navName = ["trends", "people", "person", "words", "agenda", "diet", "removed", "blindspots", "behind", "archive", "source"].includes(name) ? "explore" : name;
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   document.body.classList.toggle("is-admin", name === "admin");
   $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind", "summary"].includes(name));
@@ -634,6 +635,7 @@ async function route() {
     else if (name === "words") await (await import("./explore.js")).viewWords(view);
     else if (name === "agenda") await (await import("./explore.js")).viewAgenda(view);
     else if (name === "diet") await (await import("./explore.js")).viewDiet(view);
+    else if (name === "removed") await (await import("./explore.js")).viewRemoved(view);
     else if (name === "summary") await (await import("./digest.js")).viewSummary(view, hash.split("/").slice(1), filterQuery);
     else if (name === "archive") await (await import("./digest.js")).viewArchive(view, hash.split("/").slice(1));
     else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);

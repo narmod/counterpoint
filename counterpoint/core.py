@@ -16,6 +16,7 @@ from .db import DB
 from .fetcher import fetch_many
 from .archive import Archive
 from .explore import Explore
+from .removed import Removed
 from .insight import Insight, wire_of
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
@@ -81,6 +82,7 @@ class Engine:
         self.insight = Insight(self)
         self.archive = Archive(self)
         self.explore = Explore(self)
+        self.removed = Removed(self)
 
     def load_reference_data(self) -> None:
         self.geo.load()
@@ -430,6 +432,7 @@ class Engine:
         self.db.execute("DELETE FROM title_changes WHERE article_id NOT IN (SELECT id FROM articles)")
         try:
             self.archive.purge(int(self.settings.get("archive_months", 12)))
+            self.removed.purge(int(self.settings.get("archive_months", 12)))
         except Exception:  # noqa: BLE001
             log.exception("archive purge")
 
@@ -527,6 +530,7 @@ class Engine:
         except Exception:  # noqa: BLE001 - the marks are a bonus, never block a list
             log.exception("article marks")
             copies, changed_ids = {}, set()
+        removed_ids = self.removed.ids()
         out = []
         for r in rows:
             src = smap.get(r["source_id"], {"camp": "mainstream", "name": "Google News"})
@@ -552,6 +556,8 @@ class Engine:
                 r["copy"] = copies[r["id"]]
             if r["id"] in changed_ids:
                 r["headline_changed"] = True
+            if r["id"] in removed_ids:
+                r["removed"] = True
             out.append(r)
         return out
 

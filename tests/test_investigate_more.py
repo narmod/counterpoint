@@ -82,3 +82,32 @@ def test_search_outlets_reads_wordpress_feeds():
     asyncio.run(go())
     assert len(inv.items) == 1 and inv.items[0]["source_id"] and inv.steps[0]["outlets"] == 1
     assert "s=Grumvald" in first["url"]
+
+
+def test_search_social_kept_apart():
+    now = datetime.now(timezone.utc)
+    iso = now.isoformat().replace("+00:00", "Z")
+
+    def handler(req: httpx.Request):
+        h = req.url.host
+        if h == "public.api.bsky.app":
+            return httpx.Response(200, json={"posts": [{"uri": "at://did/app.bsky.feed.post/abc", "author": {"handle": "x.bsky.social"},
+                                                        "record": {"text": "Grumvald : les écluses fermées ce matin", "createdAt": iso}}]})
+        if h == "hn.algolia.com":
+            return httpx.Response(200, json={"hits": [{"objectID": "1", "title": "Grumvald locks", "author": "a",
+                                                       "created_at_i": int(now.timestamp())}]})
+        if h == "mastodon.social":
+            return httpx.Response(200, json=[{"url": "https://mastodon.social/@a/1", "content": "<p>#Grumvald écluses</p>",
+                                              "account": {"acct": "a"}, "created_at": iso}])
+        return httpx.Response(403)
+    inv = _inv()
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+            await inv.search_social(c)
+    asyncio.run(go())
+    st = inv.steps[0]
+    assert st["status"] == "done" and st["networks"]["Bluesky"] == 1 and st["networks"]["Mastodon"] == 1
+    assert "Reddit" in st["errors"]
+    inv.classify()
+    assert all(i["group"] == "social" for i in inv.items) and inv.items[0]["url"].startswith("https://")

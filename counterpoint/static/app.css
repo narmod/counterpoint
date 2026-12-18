@@ -359,6 +359,8 @@ dialog.admin-dialog { max-width: min(860px, 96vw); width: 860px; max-height: 92v
 .gdot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: 0; }
 .gdot.mainstream { background: var(--main); } .gdot.independent { background: var(--indie); }
 .gdot.other, .camp-dot.other { background: var(--ink-3); }
+.gdot.social { background: #6b5b95; } .seg.social { background: #6b5b95; opacity: .7; }
+.inv-col.social .pv-h::after { content: " ⚠"; }
 .inv { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: start; }
 .inv-side { position: sticky; top: 10px; font: 14px/1.35 var(--sans); }
 .inv-side h3 { font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin: 8px 0 12px; }
@@ -692,3 +694,7 @@ table.outlets td:not(:first-child), table.outlets th:not(:first-child) { text-al
   .names { columns: 1; }
   .wd-pair { grid-template-columns: 1fr; } .wd-pair .vs { display: none; } .wd-pair .i { text-align: left; }
 }
+
+/* removed articles */
+.mark.removed { background: #8b1e1e; color: #fff; border-color: #8b1e1e; }
+.rm-row .arc-title { font-weight: 600; text-decoration: line-through; text-decoration-color: rgba(139, 30, 30, .5); }

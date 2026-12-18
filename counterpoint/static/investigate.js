@@ -2,7 +2,7 @@
 // (timeline, events, outlets, countries, names quoted). Results are kept as case files.
 import { $, api, esc, safeUrl, t, toast, ago, countryName, state, scoreBadge, stars, renderReader } from "./app.js";
 
-const GROUPS = ["mainstream", "independent", "foreign", "other"];
+const GROUPS = ["mainstream", "independent", "foreign", "other", "social"];
 const ALL_COUNTRIES = ["FR", "US", "GB", "DE", "ES", "IT", "BE", "CH", "CA", "UA", "RU", "IL", "PS", "LB", "IR", "SY", "TR",
   "CN", "TW", "JP", "KR", "IN", "BR", "AR", "MX", "VE", "DZ", "MA", "TN", "SN", "CI", "ML", "EG", "SA", "PL",
   "NL", "PT", "GR", "HU", "AU", "ZA"];
@@ -80,6 +80,7 @@ function renderForm(el, p = {}) {
       <label class="check">${chk("wikipedia")} ${esc(t("inv.src.wikipedia"))}</label>
       <label class="check">${chk("searx")} ${esc(t("inv.src.searx"))}</label>
       <label class="check">${chk("outlets")} ${esc(t("inv.src.outlets"))}</label>
+      <label class="check">${chk("social")} ${esc(t("inv.src.social"))}</label>
       <label class="check">${chk("foreign")} ${esc(t("inv.src.foreign"))}</label>
       <div class="inv-countries" id="inv-countries">${FOREIGN.map((c) =>
         `<button type="button" class="chip" data-country="${c}" aria-pressed="${countries.has(c)}">${flag(c)} ${esc(countryName(c))}</button>`).join("")}</div>
@@ -101,7 +102,7 @@ function renderForm(el, p = {}) {
     e.preventDefault();
     const body = { lang: state.lang, countries: [...form.querySelectorAll("[data-country][aria-pressed=true]")].map((b) => b.dataset.country) };
     for (const k of ["all", "exact", "any", "none", "date_from", "date_to", "name"]) body[k] = form[k].value;
-    for (const k of ["local", "google", "gdelt", "wikipedia", "searx", "outlets", "foreign", "auto_countries", "translate"]) body[k] = form[k].checked;
+    for (const k of ["local", "google", "gdelt", "wikipedia", "searx", "outlets", "social", "foreign", "auto_countries", "translate"]) body[k] = form[k].checked;
     if (!body.all.trim() && !body.exact.trim() && !body.any.trim()) return toast(t("inv.need_words"));
     try {
       const r = await api("investigations", { method: "POST", body });
@@ -135,7 +136,7 @@ function stepLabel(s) {
 function stepsHtml(steps) {
   const icon = { running: "⏳", done: "✓", error: "⚠", skipped: "–" };
   return `<ul class="inv-steps">${(steps || []).map((s) => `<li class="${esc(s.status)}">${icon[s.status] || ""} ${esc(stepLabel(s))}
-    <span class="meta">${s.status === "done" || s.count ? esc(t("inv.count", { n: s.count })) : ""}${s.query && s.label !== "google:" ? ` · « ${esc(s.query)} »` : ""}${s.error ? ` · ${esc(s.error)}` : ""}${s.note ? ` · ${esc(t("inv.gdelt.limit"))}` : ""}</span></li>`).join("")}</ul>`;
+    <span class="meta">${s.status === "done" || s.count ? esc(t("inv.count", { n: s.count })) : ""}${s.query && s.label !== "google:" ? ` · « ${esc(s.query)} »` : ""}${s.error ? ` · ${esc(s.error)}` : ""}${s.note ? ` · ${esc(t("inv.gdelt.limit"))}` : ""}${s.networks ? ` · ${esc(Object.entries(s.networks).map(([k, v]) => `${k} ${v}`).concat(Object.keys(s.errors || {}).map((k) => `${k} ⚠`)).join(", "))}` : ""}${s.outlets ? ` · ${esc(t("inv.outlets.answered", { n: s.outlets }))}` : ""}</span></li>`).join("")}</ul>`;
 }
 function renderProgress(el, inv) {
   el.innerHTML = `<div class="inv-progress"><h2 class="section-title">${esc(inv.name)}<small>${esc(t("inv.searching", { s: inv.seconds || 0 }))}</small></h2>
@@ -266,8 +267,8 @@ function timeline(inv) {
 
 function line(inv, a, { showGroup = true } = {}) {
   const src = a.source_id ? state.sourceMap[a.source_id] : null;
-  const href = a.local_id ? `#/read/${a.local_id}` : a.via_google ? a.url : `#/investigate/${inv.id}/a/${a.id}`;
-  const ext = a.via_google && !a.local_id;
+  const href = a.local_id ? `#/read/${a.local_id}` : a.via_google || a.social ? a.url : `#/investigate/${inv.id}/a/${a.id}`;
+  const ext = (a.via_google || a.social) && !a.local_id;
   return `<div class="inv-art">
     <div class="src">${showGroup ? `<span class="gdot ${esc(a.group)}"></span>` : ""}${a.country ? `<span title="${esc(countryName(a.country))}">${flag(a.country)}</span>` : ""}
       <b>${esc(a.source_name)}</b>${scoreBadge(src)}${stars(src?.trust)}<span class="meta">${a.date_unknown ? "" : esc(fmtDay(a.published, { day: "numeric", month: "short", year: "numeric" }))}${a.via ? ` · ${esc(t("inv.via", { e: a.via }))}` : ""}</span></div>

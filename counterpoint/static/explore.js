@@ -18,7 +18,7 @@ export function viewExplore(el) {
   el.innerHTML = `<h2 class="section-title">${esc(t("ex.title"))}</h2>
     <div class="ex-grid">
       ${card("#/trends", "trends")}${card("#/people", "people")}${card("#/words", "words")}${card("#/agenda", "agenda")}
-      ${card("#/diet", "diet")}${card("#/blindspots", "blindspots")}${card("#/behind", "behind")}${card("#/archive", "archive")}
+      ${card("#/diet", "diet")}${card("#/removed", "removed")}${card("#/blindspots", "blindspots")}${card("#/behind", "behind")}${card("#/archive", "archive")}
     </div>`;
 }
 
@@ -151,6 +151,25 @@ export async function viewDiet(el) {
     if (!confirm(t("ex.dt.clear.confirm"))) return;
     await api("reads", { method: "DELETE" }); toast(t("ex.dt.cleared")); viewDiet(el);
   });
+}
+
+// ---------- articles taken down ----------
+export async function viewRemoved(el) {
+  const d = await api("removed");
+  const day = (ts) => new Date(ts * 1000).toLocaleString(state.lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  el.innerHTML = `${back}<h2 class="section-title">${esc(t("ex.removed"))}<small>${esc(t("ex.rm.window", { d: d.days }))}</small></h2>
+    <p class="intro">${esc(t("ex.rm.intro"))}</p>
+    <p class="meta">${esc(t("ex.rm.checked", { n: d.checked }))}</p>
+    ${d.by_outlet.length ? `<p class="meta">${esc(t("ex.rm.outlets"))} ${d.by_outlet.map(([n, c]) => `${esc(n)} (${c})`).join(", ")}</p>` : ""}
+    ${d.results.map((r) => `<article class="arc-row rm-row">
+      <span class="meta">${esc(t("ex.rm.published", { d: day(r.published) }))} · ${esc(t("ex.rm.detected", { d: day(r.detected) }))}</span>
+      <a class="outlet ${esc(r.camp || "")}" href="#/source/${esc(r.source_id)}">${esc(r.source_name)}</a>
+      <span class="mark removed">${esc(t("ex.rm.reason." + r.reason))}</span>
+      <div class="arc-title">${esc(r.title)}</div>
+      ${r.summary ? `<p class="meta">${esc(r.summary.replace(/<[^>]+>/g, "").slice(0, 280))}</p>` : ""}
+      <div class="meta">${r.wayback ? `<a href="${safeUrl(r.wayback)}" target="_blank" rel="noopener">${esc(t("ex.rm.wayback"))} ↗</a>` : esc(t("ex.rm.nowayback"))}
+        · <a href="${safeUrl(r.url)}" target="_blank" rel="noopener">${esc(t("ex.rm.original"))} ↗</a></div>
+    </article>`).join("") || `<p class="empty">${esc(t("ex.rm.none"))}</p>`}`;
 }
 
 // ---------- share a story as an image ----------

@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.14.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.15.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -33,8 +33,9 @@ media side by side, so you can see who covers a story, with which words, and who
 - **Reader mode**: the full text inside the app when the article is freely published, otherwise its opening
   and a link. Foreign articles are translated.
 - **Investigate**: one subject searched as widely as possible (collected articles, Google News in several
-  countries, GDELT world press, Wikipedia, other search engines through SearXNG, each outlet's own search),
-  kept as a case file.
+  countries, GDELT world press, Wikipedia, other search engines through SearXNG, each outlet's own search, and open networks kept apart as
+  unverified), kept as a case file.
+- **Taken-down articles**: articles deleted or unpublished after publication, with their Internet Archive copy.
 - **Alerts and followed stories**: keyword alerts and stories followed over weeks, with phone notifications.
 - **Sports**: scores, fixtures and standings for football, rugby, basketball, F1, tennis… and your teams.
 - **Optional AI**: analysis of a story, synthesis of an investigation and a daily brief, with the engine of
@@ -147,7 +148,9 @@ last 3 months), Wikipedia for background, other search engines through a
 [SearXNG](https://docs.searxng.org/) service run next to Counterpoint (Bing, DuckDuckGo, Qwant, Mojeek, Brave…,
 open source and without logs; the `searxng` service of the compose file, whose settings Counterpoint writes in
 `searxng/settings.yml` of its data folder), and the search page of every enabled outlet that answers as a feed
-(WordPress sites, most independent outlets), independents first. Results are deduplicated, foreign headlines translated,
+(WordPress sites, most independent outlets), independents first. Open networks are searched too through their
+public interfaces, without an account, and kept in a separate *Networks (unverified)* column: Mastodon (hashtags
+on mastodon.social, piaille.fr, mamot.fr), Bluesky, Lemmy, Reddit, Hacker News and PeerTube (SepiaSearch). Results are deduplicated, foreign headlines translated,
 grouped into events, and shown as a timeline, mainstream / independent / foreign columns, outlets,
 countries and the names most often quoted. Each investigation is kept as a case file (export to
 Markdown or CSV).
@@ -191,6 +194,11 @@ The **Explore** tab (`#/explore`) groups the analysis pages, all computed withou
   when 80 % of your reads come from one side. Reads stay in your server's database and can be cleared.
 - **Share as an image**: on each story page, a 1080×1350 image with the headline, the balance bar and both
   columns' headlines, shared from a phone or downloaded.
+
+- **Taken-down articles** (`#/removed`): each article is checked again about 6 hours, 1 day and 3 days after it
+  came out. It counts as taken down when its page answers 404 / 410, 451 (unavailable for legal reasons) or now
+  sends to the home page, twice at least an hour apart; pages that refuse robots are not counted. The headline and
+  summary are kept, with the Internet Archive copy when there is one, and the article card shows *Taken down*.
 
 Blind spots, Behind the news and Archives are reached from Explore too.
 
