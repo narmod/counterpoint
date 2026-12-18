@@ -21,18 +21,18 @@ def _add(guid, src, title, summary, ago):
 
 def test_follow_story_grows_and_reports():
     srcs = [s["id"] for s in appmod.engine.sources() if s["enabled"]][:3]
-    text = "Lactalis rappelle des lots de lait infantile contaminés par la salmonelle"
+    text = "Zorbalia rappelle des lots de biscuits Zorbalia contaminés par la salmonelle"
     for i, src in enumerate(srcs[:2]):
-        _add(f"s{i}", src, f"{text} ({i})", "Le groupe Lactalis rappelle du lait infantile après des cas de salmonelle.", 3600 * (i + 1))
+        _add(f"s{i}", src, f"{text} ({i})", "Le groupe Zorbalia rappelle du biscuits Zorbalia après des cas de salmonelle.", 3600 * (i + 1))
     appmod.engine.rebuild_topics()
-    tid = next(t["id"] for t in appmod.engine.topics(limit=50) if "Lactalis" in t["title"])
+    tid = next(t["id"] for t in appmod.engine.topics(limit=50) if "Zorbalia" in t["title"])
     r = client.post(f"/api/topics/{tid}/follow").json()
     assert r["existing"] is False
     assert client.post(f"/api/topics/{tid}/follow").json() == {"id": r["id"], "existing": True}
     assert client.get(f"/api/topics/{tid}/follow").json()["story"] == r["id"]
 
     # a later article using the story's words, from a third outlet, joins it after the next refresh
-    _add("s9", srcs[2], "Salmonelle : Lactalis élargit le rappel de lait infantile", "Nouveaux lots de lait infantile Lactalis rappelés.", 60)
+    _add("s9", srcs[2], "Salmonelle : Zorbalia élargit le rappel de biscuits Zorbalia", "Nouveaux lots de biscuits Zorbalia Zorbalia rappelés.", 60)
     _add("s10", srcs[2], "Météo : un hiver doux", "Il fera doux.", 60)
     appmod.engine.rebuild_topics()
     assert appmod.stories.grow()[r["id"]] >= 1
