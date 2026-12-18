@@ -1,0 +1,63 @@
+# Counterpoint auto-update, as a separate Container Station application (e.g. "maj-counterpoint").
+#
+# Every hour it pulls ghcr.io/narmod/counterpoint:latest. When the image is new, it recreates the
+# "counterpoint" container only (--no-deps: the translator is left alone), with the same compose
+# definition as the "counterpoint" application below. Data lives in bind folders, so nothing is lost.
+#
+# Keep COMPOSE identical to the YAML of the "counterpoint" application if you change it there.
+# To stop automatic updates: stop or remove this application.
+services:
+  updater:
+    image: docker:cli
+    container_name: maj-counterpoint
+    restart: always
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      INTERVAL: "3600"
+      COMPOSE: |
+        services:
+          counterpoint:
+            image: ghcr.io/narmod/counterpoint:latest
+            pull_policy: always
+            container_name: counterpoint
+            restart: unless-stopped
+            user: "0:0"
+            ports:
+              - "8780:8780"
+            volumes:
+              - /share/Container/counterpoint:/data
+            environment:
+              - TZ=Europe/Paris
+          libretranslate:
+            image: libretranslate/libretranslate:latest
+            container_name: counterpoint-translate
+            restart: unless-stopped
+            user: "0:0"
+            environment:
+              - HOME=/home/libretranslate
+              - LT_LOAD_ONLY=en,fr,de,es,it,pt,nl,pl,ru,uk,ar,tr,zh,ja
+              - LT_UPDATE_MODELS=true
+              - LT_DISABLE_WEB_UI=true
+            volumes:
+              - /share/Container/counterpoint/libretranslate:/home/libretranslate/.local
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        printf '%s\n' "$$COMPOSE" > /tmp/counterpoint.yml
+        echo "$$(date '+%F %T') maj-counterpoint: checks every $$INTERVAL s"
+        while true; do
+          if docker pull -q ghcr.io/narmod/counterpoint:latest > /dev/null; then
+            NEW=$$(docker image inspect -f '{{.Id}}' ghcr.io/narmod/counterpoint:latest)
+            CUR=$$(docker inspect -f '{{.Image}}' counterpoint 2>/dev/null)
+            if [ -n "$$NEW" ] && [ "$$NEW" != "$$CUR" ]; then
+              P=$$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' counterpoint 2>/dev/null)
+              echo "$$(date '+%F %T') new Counterpoint image, updating (project $${P:-counterpoint})"
+              docker compose -p "$${P:-counterpoint}" -f /tmp/counterpoint.yml up -d --no-deps counterpoint \
+                && docker image prune -f > /dev/null
+            fi
+          else
+            echo "$$(date '+%F %T') pull failed, will retry"
+          fi
+          sleep "$$INTERVAL"
+        done
