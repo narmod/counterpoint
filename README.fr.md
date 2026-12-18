@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.15.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.15.1** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -134,7 +134,10 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   GDELT, Wikipédia, autres moteurs via un service [SearXNG](https://docs.searxng.org/) libre et sans journal installé
   à côté de Counterpoint : Bing, DuckDuckGo, Qwant, Mojeek, Brave…, et la recherche du site de chaque média activé
   quand il répond en flux, indépendants en premier, et les réseaux ouverts sans compte, dans une colonne à part
-  « Réseaux (non vérifié) » : Mastodon, Bluesky, Lemmy, Reddit, Hacker News, PeerTube), doublons retirés, titres étrangers
+  « Réseaux (non vérifié) » : Mastodon, Bluesky, Lemmy, Reddit, Hacker News, PeerTube), doublons retirés. Pour ménager
+  le NAS : une seule enquête à la fois (les autres attendent leur tour), 8 connexions partagées, 800 résultats au plus
+  (dont 150 messages des réseaux), médias connus en priorité. Au-delà de 250 résultats, l'appli propose de relancer
+  plus ciblé : un mot à ajouter (les noms les plus cités) ou les semaines les plus actives, titres étrangers
   traduits, chronologie, colonnes grands médias / indépendants / étrangers, noms les plus cités, export Markdown ou CSV.
 - **Traduction** : *Admin › Traduction* : LibreTranslate (par défaut, libre, local), DeepL ou Microsoft (votre clé),
   Google Traduction (sans clé, non officiel) ou aucune. Les traductions sont gardées en base.

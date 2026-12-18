@@ -171,6 +171,7 @@ function renderResult(el, inv) {
         <button class="btn ghost" id="inv-csv">.csv</button>
       </div>
     </div>
+    ${refineHtml(inv)}
     <details class="inv-how"><summary>${esc(t("inv.how", { n: inv.found, s: inv.seconds }))}</summary>${stepsHtml(inv.steps)}</details>
     ${inv.context ? contextCard(inv.context) : ""}
     <div id="inv-ai"></div>
@@ -218,6 +219,11 @@ function renderResult(el, inv) {
   };
   $("#inv-edit", el).onclick = () => renderForm(el, p);
   $("#inv-rerun", el).onclick = () => rerun(p);
+  el.querySelector(".inv-refine")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-word],[data-from]"); if (!b) return;
+    if (b.dataset.word) rerun({ ...p, all: `${p.all} "${b.dataset.word}"`.trim(), name: `${inv.name} · ${b.dataset.word}` });
+    else rerun({ ...p, date_from: b.dataset.from, date_to: b.dataset.to, name: `${inv.name} · ${fmtDate(b.dataset.from)}` });
+  });
   $("#inv-rename", el).onclick = async () => {
     const name = prompt(t("inv.rename"), inv.name);
     if (!name) return;
@@ -227,6 +233,16 @@ function renderResult(el, inv) {
   $("#inv-md", el).onclick = () => download(`${slug(inv.name)}.md`, markdown(inv), "text/markdown");
   $("#inv-csv", el).onclick = () => download(`${slug(inv.name)}.csv`, csv(inv), "text/csv");
   draw();
+}
+
+function refineHtml(inv) {
+  const r = inv.refine;
+  if (!r) return "";
+  return `<div class="inv-refine"><p><b>${esc(t("inv.refine.title", { n: r.total }))}</b>
+    ${r.trimmed ? esc(t("inv.refine.trimmed", { n: r.trimmed })) : ""} ${esc(t("inv.refine.help"))}</p>
+    ${r.words.length ? `<div><span class="meta">${esc(t("inv.refine.words"))}</span> ${r.words.map((w) => `<button class="chip" data-word="${esc(w)}">+ ${esc(w)}</button>`).join(" ")}</div>` : ""}
+    ${r.periods.length ? `<div><span class="meta">${esc(t("inv.refine.periods"))}</span> ${r.periods.map((x) => `<button class="chip" data-from="${esc(x.from)}" data-to="${esc(x.to)}">${esc(fmtDate(x.from))} → ${esc(fmtDate(x.to))} (${x.count})</button>`).join(" ")}</div>` : ""}
+  </div>`;
 }
 
 async function rerun(p) {

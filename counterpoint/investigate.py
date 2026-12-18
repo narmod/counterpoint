@@ -46,6 +46,9 @@ GOOGLE_WINDOWS = 4         # at most this many date windows per Google edition
 DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT"]
 MAX_EDITIONS = 8
 MAX_TRANSLATED = 400       # headlines translated per investigation
+MAX_RESULTS = 800          # kept per investigation, the rest is trimmed (oldest web / network results first)
+MAX_SOCIAL = 150
+REFINE_FROM = 250          # above this many results, propose narrower searches
 GROUPS = ("mainstream", "independent", "foreign", "other", "social")
 
 GDELT_LANGS = {
@@ -426,7 +429,7 @@ class Investigation:
                          "outlets")
                 counts["n"] += 1
 
-        await asyncio.gather(*(one(s) for s in outlets[:120]))
+        await asyncio.gather(*(one(s) for s in outlets[:80]))
         st.update(status="done", count=counts["n"], outlets=counts["answered"])
 
     # -- open networks (unverified, kept apart) ---------------------------------------------------
@@ -784,6 +787,38 @@ class Investigation:
             "groups": dict(Counter(it["group"] for it in self.items)),
         }
 
+    def trim(self) -> int:
+        """Keep the investigation readable: at most MAX_SOCIAL network posts and MAX_RESULTS in all. Articles from
+        the outlets Counterpoint knows are kept first, then the most recent."""
+        social = sorted((it for it in self.items if it.get("social")), key=lambda it: -it["published"])
+        rest = [it for it in self.items if not it.get("social")]
+        rest.sort(key=lambda it: (not it.get("source_id"), -it["published"]))
+        keep = rest[:MAX_RESULTS - min(len(social), MAX_SOCIAL)]
+        keep += social[:MAX_RESULTS - len(keep)][:MAX_SOCIAL]
+        dropped = len(self.items) - len(keep)
+        self.items = sorted(keep, key=lambda it: -it["published"])
+        return dropped
+
+    def refine(self, summary: dict, events: list[dict], trimmed: int) -> dict | None:
+        """Narrower searches to propose when there are many results: a word to add, a shorter period, a group."""
+        n = len(self.items)
+        if n < REFINE_FROM and not trimmed:
+            return None
+        words = [x["name"] for x in summary.get("names", [])[:8]]
+        days = summary.get("timeline") or []
+        periods = []
+        if len(days) > 10:
+            size = 7 if len(days) <= 70 else 30
+            chunks = [days[i:i + size] for i in range(0, len(days), size)]
+            scored = []
+            for c in chunks:
+                count = sum(sum(v for k, v in d.items() if k != "day") for d in c)
+                if count:
+                    scored.append({"from": c[0]["day"], "to": c[-1]["day"], "count": count})
+            periods = sorted(scored, key=lambda x: -x["count"])[:4]
+            periods.sort(key=lambda x: x["from"])
+        return {"total": n, "trimmed": trimmed, "words": words, "periods": periods, "events": len(events)}
+
     async def run(self) -> dict:
         p = self.p
         countries = []
@@ -819,12 +854,15 @@ class Investigation:
                 st["status"] = "error"
         found = len(self.items)
         self.dedupe()
+        trimmed = self.trim()
         await self.translate()
         self.classify()
         events = await asyncio.to_thread(self.events)
         summary = await asyncio.to_thread(self.summary)
+        refine = self.refine(summary, events, trimmed)
         self.status = "done"
-        return {"params": p, "steps": self.steps, "found": found, "articles": self.items, "events": events,
+        return {"params": p, "steps": self.steps, "found": found, "trimmed": trimmed, "refine": refine,
+                "articles": self.items, "events": events,
                 "context": self.context, "seconds": round(time.time() - self.started, 1), **summary}
 
 
@@ -842,6 +880,7 @@ class Investigations:
         self.engine = engine
         self.translator = translator
         self.running: dict[int, Investigation] = {}
+        self._gate: asyncio.Semaphore | None = None   # one investigation at a time, the others wait their turn
         engine.db.execute("""CREATE TABLE IF NOT EXISTS investigations (
             id INTEGER PRIMARY KEY, created REAL, name TEXT, params TEXT, result TEXT, status TEXT)""")
 
@@ -855,8 +894,16 @@ class Investigations:
         self.running[inv_id] = inv
 
         async def go():
+            if self._gate is None:
+                self._gate = asyncio.Semaphore(1)
+            wait = None
+            if self._gate.locked():
+                wait = inv.step("queue", "queue")
             try:
-                result = await inv.run()
+                async with self._gate:
+                    if wait:
+                        inv.steps.remove(wait)
+                    result = await inv.run()
                 status = "done"
             except Exception as exc:   # keep the case file, say what went wrong
                 log.exception("investigation %s failed", inv_id)

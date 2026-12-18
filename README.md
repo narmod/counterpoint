@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.15.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.15.1** · Licence AGPL-3.0
 
 ## What it does
 
@@ -150,7 +150,10 @@ open source and without logs; the `searxng` service of the compose file, whose s
 `searxng/settings.yml` of its data folder), and the search page of every enabled outlet that answers as a feed
 (WordPress sites, most independent outlets), independents first. Open networks are searched too through their
 public interfaces, without an account, and kept in a separate *Networks (unverified)* column: Mastodon (hashtags
-on mastodon.social, piaille.fr, mamot.fr), Bluesky, Lemmy, Reddit, Hacker News and PeerTube (SepiaSearch). Results are deduplicated, foreign headlines translated,
+on mastodon.social, piaille.fr, mamot.fr), Bluesky, Lemmy, Reddit, Hacker News and PeerTube (SepiaSearch). To keep
+the load light, one investigation runs at a time (the others wait their turn), requests share 8 connections, and an
+investigation keeps at most 800 results (150 network posts), known outlets first. Above 250 results, it proposes
+narrower searches: a word to add (the names most often quoted) or the busiest weeks. Results are deduplicated, foreign headlines translated,
 grouped into events, and shown as a timeline, mainstream / independent / foreign columns, outlets,
 countries and the names most often quoted. Each investigation is kept as a case file (export to
 Markdown or CSV).

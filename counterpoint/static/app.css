@@ -698,3 +698,7 @@ table.outlets td:not(:first-child), table.outlets th:not(:first-child) { text-al
 /* removed articles */
 .mark.removed { background: #8b1e1e; color: #fff; border-color: #8b1e1e; }
 .rm-row .arc-title { font-weight: 600; text-decoration: line-through; text-decoration-color: rgba(139, 30, 30, .5); }
+
+/* investigation: narrower searches */
+.inv-refine { border: 1px solid var(--rule, #c9bfae); border-left: 4px solid var(--ink, #1c1a16); padding: 10px 14px; margin: 12px 0; }
+.inv-refine p { margin: 0 0 8px; } .inv-refine div { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

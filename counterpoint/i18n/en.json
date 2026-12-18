@@ -720,5 +720,11 @@
   "inv.src.social": "Open networks, kept apart and unverified: Mastodon, Bluesky, Lemmy, Reddit, Hacker News, PeerTube",
   "inv.step.social": "Open networks",
   "inv.g.social": "Networks (unverified)",
-  "inv.outlets.answered": "{n} websites answered"
+  "inv.outlets.answered": "{n} websites answered",
+  "inv.refine.title": "{n} results: that is a lot.",
+  "inv.refine.trimmed": "{n} less useful results were set aside (limit of 800).",
+  "inv.refine.help": "To dig further, run a narrower investigation:",
+  "inv.refine.words": "Add a word:",
+  "inv.refine.periods": "Keep to the busiest period:",
+  "inv.step.queue": "Waiting: another investigation is running"
 }

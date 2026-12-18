@@ -111,3 +111,19 @@ def test_search_social_kept_apart():
     assert "Reddit" in st["errors"]
     inv.classify()
     assert all(i["group"] == "social" for i in inv.items) and inv.items[0]["url"].startswith("https://")
+
+
+def test_trim_and_refine():
+    from counterpoint import investigate as iv
+    inv = Investigation(engine, appmod.translator, clean_params({"all": "Grumvald", "date_from": "2026-09-01"}))
+    now = time.time()
+    for i in range(900):
+        inv.add({"url": f"https://x/{i}", "title": f"Grumvald {i}", "summary": "", "published": now - i * 3600,
+                 "source_id": None, "source_name": "x", "social": "Bluesky" if i % 3 == 0 else None}, "searx")
+    dropped = inv.trim()
+    assert len(inv.items) == 600 + iv.MAX_SOCIAL and dropped == 150
+    assert sum(1 for i in inv.items if i.get("social")) == iv.MAX_SOCIAL
+    inv.classify()
+    summary = inv.summary()
+    r = inv.refine(summary, [], dropped)
+    assert r["total"] == 750 and r["trimmed"] == 150 and r["periods"]

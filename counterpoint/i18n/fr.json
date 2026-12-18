@@ -720,5 +720,11 @@
   "inv.src.social": "Réseaux ouverts, rangés à part et non vérifiés : Mastodon, Bluesky, Lemmy, Reddit, Hacker News, PeerTube",
   "inv.step.social": "Réseaux ouverts",
   "inv.g.social": "Réseaux (non vérifié)",
-  "inv.outlets.answered": "{n} sites ont répondu"
+  "inv.outlets.answered": "{n} sites ont répondu",
+  "inv.refine.title": "{n} résultats : c'est beaucoup.",
+  "inv.refine.trimmed": "{n} résultats moins utiles ont été écartés (limite de 800).",
+  "inv.refine.help": "Pour aller plus loin, relancez une enquête plus ciblée :",
+  "inv.refine.words": "Ajouter un mot :",
+  "inv.refine.periods": "Se limiter à la période la plus active :",
+  "inv.step.queue": "En attente : une autre enquête est en cours"
 }
