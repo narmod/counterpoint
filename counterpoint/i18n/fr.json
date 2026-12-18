@@ -130,7 +130,7 @@
   "time.hour": "il y a {n} h",
   "time.day": "il y a {n} j",
   "footer.ownership": "Données de propriété : Le Monde diplomatique et Acrimed, « Médias français, qui possède quoi ? »",
-  "footer.rights": "Counterpoint n'affiche que les titres et de courts extraits, avec toujours le lien vers l'article d'origine.",
+  "footer.rights": "Les articles restent la propriété de leurs éditeurs. Counterpoint affiche ce que chaque site publie librement, toujours avec le lien vers l'original.",
   "score.reason.owner_cooperative": "Propriété d'une banque coopérative ou mutualiste",
   "nav.admin": "Admin",
   "admin.title": "Administration",
@@ -242,5 +242,16 @@
   "admin.backup.import": "Importer une configuration",
   "admin.backup.import.help": "Remplace la configuration actuelle par celle du fichier.",
   "admin.backup.done": "Configuration importée",
-  "admin.feeds.unread": "{n} flux, pas encore lus"
+  "admin.feeds.unread": "{n} flux, pas encore lus",
+  "reader.open": "Lire sur {site}",
+  "reader.unsupported": "Cet article ne peut pas s'afficher dans l'appli (lien Google Actualités). Ouvrez-le sur le site.",
+  "reader.failed": "Le site n'a pas laissé lire cet article depuis l'appli. Voici le résumé du flux ; la suite est sur le site.",
+  "reader.partial": "Le site ne montre que le début de cet article (réservé aux abonnés ou coupé). La suite est sur le site.",
+  "reader.minutes": "{n} min de lecture",
+  "reader.compare": "Comparer les traitements",
+  "reader.credit": "Texte affiché tel que {site} le publie, sans modification. Tous droits à l'éditeur.",
+  "settings.reader": "Lire les articles dans Counterpoint (sinon, ouvrir le site)",
+  "admin.check": "Tester tous les flux",
+  "admin.checking": "Test en cours…",
+  "admin.checked": "{ok} flux sur {n} fonctionnent"
 }

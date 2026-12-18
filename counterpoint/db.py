@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS feed_state (
 
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS favorites (article_id INTEGER PRIMARY KEY, added REAL);
+CREATE TABLE IF NOT EXISTS article_text (article_id INTEGER PRIMARY KEY, fetched REAL, data TEXT);
 """
 
 

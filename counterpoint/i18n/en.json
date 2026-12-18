@@ -130,7 +130,7 @@
   "time.hour": "{n} h ago",
   "time.day": "{n} d ago",
   "footer.ownership": "Ownership data: Le Monde diplomatique & Acrimed, “Médias français, qui possède quoi ?”",
-  "footer.rights": "Counterpoint shows headlines and short excerpts only and always links to the original article.",
+  "footer.rights": "Articles remain the property of their publishers. Counterpoint shows what each site publishes freely, always with a link to the original.",
   "score.reason.owner_cooperative": "Owned by a cooperative or mutual bank",
   "nav.admin": "Admin",
   "admin.title": "Administration",
@@ -242,5 +242,16 @@
   "admin.backup.import": "Import a configuration",
   "admin.backup.import.help": "Replaces the current configuration with the file's.",
   "admin.backup.done": "Configuration imported",
-  "admin.feeds.unread": "{n} feeds, not read yet"
+  "admin.feeds.unread": "{n} feeds, not read yet",
+  "reader.open": "Read on {site}",
+  "reader.unsupported": "This article can't be shown in the app (Google News link). Open it on the site.",
+  "reader.failed": "The site didn't let the app read this article. Here is the feed summary; the rest is on the site.",
+  "reader.partial": "The site only shows the beginning of this article (subscribers only or cut). The rest is on the site.",
+  "reader.minutes": "{n} min read",
+  "reader.compare": "Compare the coverage",
+  "reader.credit": "Text shown as {site} publishes it, unchanged. All rights belong to the publisher.",
+  "settings.reader": "Read articles inside Counterpoint (otherwise, open the site)",
+  "admin.check": "Test all feeds",
+  "admin.checking": "Testing…",
+  "admin.checked": "{ok} of {n} feeds work"
 }

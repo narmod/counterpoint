@@ -79,6 +79,12 @@ const filterQuery = () => {
 };
 
 // ---------- components ----------
+const readerOn = () => localStorage.getItem("cp.reader") !== "0";
+// Link to an article: inside the app (reader mode) or straight to the site.
+function articleLink(a, text) {
+  if (readerOn() && a.id && !/news\.google\.com/.test(a.url || "")) return `<a href="#/read/${a.id}">${text}</a>`;
+  return `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${text}</a>`;
+}
 function scoreBadge(src) {
   const ind = src?.independence;
   if (!ind) return "";
@@ -94,7 +100,7 @@ function articleCard(a, { image = true } = {}) {
     <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}
       ${a.paywall === "full" ? `<span class="lock">${esc(t("article.paywall"))}</span>` : ""}
       <span class="meta">${ago(a.published)}</span></div>
-    <h4><a href="${safeUrl(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a></h4>
+    <h4>${articleLink(a, esc(a.title))}</h4>
     ${a.summary ? `<p>${esc(a.summary.length > 260 ? a.summary.slice(0, 257) + "…" : a.summary)}</p>` : ""}
     <div class="row">${place}<span></span><button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}"
       title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button></div>
@@ -110,7 +116,7 @@ function balance(tp) {
 }
 function preview(tp) {
   const col = (camp) => `<div class="pv ${camp}"><div class="pv-h">${esc(t("camp." + camp))}</div>
-    ${(tp.preview?.[camp] || []).map((a) => `<a href="${safeUrl(a.url)}" target="_blank" rel="noopener"><b>${esc(a.source_name)}</b> ${esc(a.title)}</a>`).join("")
+    ${(tp.preview?.[camp] || []).map((a) => articleLink(a, `<b>${esc(a.source_name)}</b> ${esc(a.title)}`)).join("")
       || `<span class="meta">${esc(t("topic.none"))}</span>`}</div>`;
   return `<div class="preview">${col("mainstream")}${col("independent")}</div>`;
 }
@@ -217,6 +223,46 @@ async function viewLatest(el) {
   await load(true);
 }
 
+async function viewRead(el, id) {
+  const r = await api(`articles/${id}/read`);
+  const a = r.article;
+  const src = state.sourceMap[a.source_id] || { name: a.source_name || "" };
+  const site = (() => { try { return new URL(a.url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  const words = r.words || 0;
+  const minutes = Math.max(1, Math.round(words / 230));
+  const date = r.date ? (() => { try { return new Intl.DateTimeFormat(state.lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(r.date)); } catch { return r.date; } })() : "";
+  const block = (b) => {
+    if (b.t === "h") return `<h2>${esc(b.text)}</h2>`;
+    if (b.t === "quote") return `<blockquote>${esc(b.text)}</blockquote>`;
+    if (b.t === "li") return `<p class="li">${esc(b.text)}</p>`;
+    if (b.t === "img") return `<figure><img src="${safeUrl(b.src)}" alt="${esc(b.alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${b.alt ? `<figcaption>${esc(b.alt)}</figcaption>` : ""}</figure>`;
+    return `<p>${esc(b.text)}</p>`;
+  };
+  const hasImg = (r.blocks || []).some((b) => b.t === "img");
+  const lead = !hasImg && (r.image || a.image) ? `<figure class="lead-img"><img src="${safeUrl(r.image || a.image)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></figure>` : "";
+  const open = `<a class="btn ghost" href="${safeUrl(a.url)}" target="_blank" rel="noopener">${esc(t("reader.open", { site }))} ↗</a>`;
+  let body;
+  if (r.empty) {
+    body = `<div class="reader-note">${esc(t(r.unsupported ? "reader.unsupported" : "reader.failed"))}</div>
+      ${a.summary ? `<p class="standfirst">${esc(a.summary)}</p>` : ""}`;
+  } else {
+    body = (r.blocks || []).map(block).join("") +
+      (r.partial ? `<div class="reader-note">${esc(t("reader.partial"))}</div>` : "");
+  }
+  el.innerHTML = `<article class="reader">
+    <a class="back" href="javascript:history.back()">← ${esc(t("topic.back"))}</a>
+    <div class="src"><span class="camp-dot ${esc(a.camp)}"></span><b>${esc(src.name)}</b>${scoreBadge(src)}<span class="meta">${ago(a.published)}</span></div>
+    <h1>${esc(a.title)}</h1>
+    <div class="meta">${[r.author, date, words && !r.empty ? t("reader.minutes", { n: minutes }) : ""].filter(Boolean).map(esc).join(" · ")}</div>
+    ${lead}
+    <div class="reader-body">${body}</div>
+    <div class="reader-foot">${open}
+      ${a.topic_id ? `<a class="btn" href="#/topic/${a.topic_id}">${esc(t("reader.compare"))}</a>` : ""}
+      <button class="star" data-fav="${a.id}" aria-pressed="${!!a.favorite}" title="${esc(t("article.save"))}">${a.favorite ? "★" : "☆"}</button></div>
+    <p class="meta reader-credit">${esc(t("reader.credit", { site }))}</p>
+  </article>`;
+}
+
 async function viewSaved(el) {
   const rows = await api("favorites");
   el.innerHTML = `<div class="feed"><h2 class="section-title">${esc(t("saved.title"))}</h2>
@@ -291,6 +337,7 @@ async function viewSettings(el) {
     <label>${esc(t("settings.radius"))} : <output id="rv">${s.radius_km} km</output>
       <input type="range" name="radius_km" min="5" max="100" step="5" value="${s.radius_km}"></label>
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="show_paywalled" ${s.show_paywalled ? "checked" : ""}> ${esc(t("settings.paywalled"))}</label>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="reader" ${readerOn() ? "checked" : ""}> ${esc(t("settings.reader"))}</label>
     <label>${esc(t("settings.excluded"))}<textarea name="excluded">${esc((s.excluded_words || []).join("\n"))}</textarea>
       <span class="help">${esc(t("settings.excluded.help"))}</span></label>
     <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>`;
@@ -319,6 +366,7 @@ async function viewSettings(el) {
       language: form.language.value, home, radius_km: +form.radius_km.value, show_paywalled: form.show_paywalled.checked,
       excluded_words: form.excluded.value.split("\n").map((x) => x.trim()).filter(Boolean) } });
     localStorage.setItem("cp.lang", form.language.value);
+    localStorage.setItem("cp.reader", form.reader.checked ? "1" : "0");
     if (form.language.value !== state.lang) await loadLang(form.language.value);
     renderFilters(); toast(t("settings.saved")); viewSettings(el);
   });
@@ -392,6 +440,7 @@ async function route() {
     if (name === "topic") await viewTopic(view, arg);
     else if (name === "latest") await viewLatest(view);
     else if (name === "saved") await viewSaved(view);
+    else if (name === "read") await viewRead(view, arg);
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
     else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");

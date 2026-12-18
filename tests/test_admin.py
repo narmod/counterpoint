@@ -61,3 +61,47 @@ def test_password(monkeypatch):
     assert client.get("/api/admin/sources").status_code == 401
     assert client.get("/api/admin/auth").json() == {"required": True, "ok": False}
     assert client.get("/api/admin/sources", headers={"X-Admin-Password": "secret"}).status_code == 200
+
+
+SAMPLE = """<html><head><title>Budget voté</title><meta name="author" content="Jeanne Martin"></head><body>
+<nav>Accueil Politique Sport</nav><article><h1>Budget voté</h1>
+<p>Premier paragraphe de l'article, assez long pour être gardé par l'extracteur, sur le vote du budget à l'Assemblée.</p>
+<h2>Les réactions</h2><p>Deuxième paragraphe avec <b>du gras</b> et un <a href="/x">lien</a>.</p>
+<img src="/photo.jpg" alt="Hémicycle"><script>alert(1)</script>
+<p>Troisième paragraphe, la suite des débats et le calendrier pour la suite de la session parlementaire.</p>
+</article><footer>Mentions légales</footer></body></html>"""
+
+
+def test_reader_extracts_plain_blocks():
+    from counterpoint.reader import extract
+    r = extract(SAMPLE, "https://example.org/a")
+    kinds = [b["t"] for b in r["blocks"]]
+    assert "p" in kinds and "h" in kinds
+    assert all("<" not in b.get("text", "") for b in r["blocks"])
+    assert not any("alert" in b.get("text", "") for b in r["blocks"])
+    assert any(b.get("src") == "https://example.org/photo.jpg" for b in r["blocks"])
+    assert r["author"] == "Jeanne Martin" and not r["partial"]
+
+
+def test_read_endpoint(monkeypatch):
+    from counterpoint import reader
+    eng = appmod.engine
+    eng.db.execute("INSERT INTO articles(source_id, feed_url, guid, url, title, summary, published, fetched, scope)"
+                   " VALUES('lemonde','f','g1','https://example.org/a','Budget voté','résumé',1,1,'national')")
+    aid = eng.db.query("SELECT id FROM articles WHERE guid='g1'")[0]["id"]
+
+    async def fake_read(url):
+        return reader.extract(SAMPLE, url)
+    monkeypatch.setattr(reader, "read", fake_read)
+    r = client.get(f"/api/articles/{aid}/read").json()
+    assert r["article"]["id"] == aid and r["blocks"][0]["t"] == "p"   # headline repeated by the page is dropped
+
+
+def test_google_news_links_are_not_read():
+    import asyncio
+    from counterpoint import reader
+    try:
+        asyncio.run(reader.read("https://news.google.com/rss/articles/abc"))
+        assert False
+    except reader.Unsupported:
+        pass

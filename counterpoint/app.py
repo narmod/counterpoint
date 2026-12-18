@@ -20,6 +20,7 @@ from .abroad import seen_from_abroad
 from .core import DEFAULT_SETTINGS, Engine
 from .scoring import default_params
 from .fetcher import discover
+from . import reader
 from .geo import distance_km
 from .text import fold
 
@@ -170,6 +171,37 @@ def articles(zone: str | None = None, theme: str | None = None, source: str | No
                            limit=min(limit, 200), offset=offset)
 
 
+@app.get("/api/articles/{article_id}/read")
+async def read_article(article_id: int):
+    """The article's text, extracted from its page (only what the site shows publicly)."""
+    rows = engine.db.query("SELECT * FROM articles WHERE id=?", (article_id,))
+    if not rows:
+        raise HTTPException(404)
+    art = (engine._post_filter(rows, None, None) or rows)[0]
+    cached = engine.db.query("SELECT fetched, data FROM article_text WHERE article_id=?", (article_id,))
+    if cached and time.time() - cached[0]["fetched"] < 6 * 3600:
+        data = json.loads(cached[0]["data"])
+    else:
+        try:
+            data = await reader.read(art["url"])
+        except reader.Unsupported:
+            data = {"unsupported": True, "blocks": [], "empty": True}
+        except Exception as exc:   # network error, odd page: the reader falls back to the link
+            log.info("reader failed for %s: %s", art["url"], exc)
+            data = {"error": type(exc).__name__, "blocks": [], "empty": True}
+        if data.get("blocks"):
+            engine.db.execute("INSERT OR REPLACE INTO article_text(article_id, fetched, data) VALUES(?,?,?)",
+                              (article_id, time.time(), json.dumps(data, ensure_ascii=False)))
+    blocks = data.get("blocks") or []
+    src = engine.source_map().get(art["source_id"], {})
+    if blocks and src.get("paywall") in ("partial", "full") and data.get("chars", 0) < reader.SHORT_TEXT:
+        data["partial"] = True   # paywalled outlet and very little text: the rest is behind the paywall
+    # the page's own headline is shown by the app already
+    if blocks and blocks[0].get("t") == "h" and fold(blocks[0]["text"]) == fold(art["title"]):
+        blocks = blocks[1:]
+    return {**data, "blocks": blocks, "article": art}
+
+
 @app.get("/api/topics")
 def topics(zone: str | None = None, theme: str | None = None, limit: int = 20):
     return engine.topics(zone=zone, theme=theme, limit=min(limit, 60))
@@ -270,6 +302,11 @@ async def admin_test_feed(body: dict = Body(...)):
     if not url:
         raise HTTPException(400, "url required")
     return await discover(url)
+
+
+@app.post("/api/admin/feeds/check", dependencies=[Depends(admin_auth)])
+async def admin_check_feeds():
+    return await engine.check_feeds()
 
 
 @app.get("/api/admin/settings", dependencies=[Depends(admin_auth)])

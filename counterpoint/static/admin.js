@@ -86,6 +86,7 @@ async function tabSources(body) {
       <td><button class="btn ghost" data-edit="${esc(s.id)}">${esc(t("admin.edit"))}</button></td></tr>`;
   };
   body.innerHTML = `<div class="admin-bar"><input class="search" type="search" id="filter" placeholder="${esc(t("admin.search"))}">
+      <button class="btn ghost" id="check">${esc(t("admin.check"))}</button>
       <button class="btn" id="new">${esc(t("admin.new"))}</button></div>
     <table class="admin-table"><thead><tr><th>${esc(t("admin.col.source"))}</th><th>${esc(t("admin.col.feeds"))}</th>
       <th class="num">${esc(t("admin.col.articles"))}</th><th class="num">${esc(t("admin.col.score"))}</th><th></th></tr></thead>
@@ -95,6 +96,12 @@ async function tabSources(body) {
     body.querySelectorAll("tbody tr").forEach((tr) => (tr.hidden = q && !tr.dataset.name.includes(q)));
   });
   $("#new").addEventListener("click", () => editSource(null, body));
+  $("#check").addEventListener("click", async (e) => {
+    e.target.disabled = true; e.target.textContent = t("admin.checking");
+    const r = await aapi("feeds/check", { method: "POST" }).catch((err) => ({ error: err.message }));
+    toast(r.error || t("admin.checked", { ok: r.ok, n: r.feeds }));
+    tabSources(body);
+  });
   body.onclick = (e) => {   // one handler only: this tab is re-rendered after each save
     const b = e.target.closest("[data-edit]");
     if (b) editSource(sources.find((s) => s.id === b.dataset.edit), body);

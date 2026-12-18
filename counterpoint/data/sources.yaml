@@ -706,3 +706,693 @@
   funding: {model: mixed}
   feeds:
     - {url: https://theconversation.com/fr/articles.atom, theme: science}
+
+# ---- added 2026-12-18 (v0.3.0) ----
+
+- id: lacroix
+  name: La Croix
+  site: https://www.la-croix.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: "La Croix"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.la-croix.com/RSS/UNIVERS}
+
+- id: lesechos
+  name: Les Échos
+  site: https://www.lesechos.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: "Les Échos"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://syndication.lesechos.fr/rss/rss_une.xml, theme: economy}
+
+- id: lopinion
+  name: "L'Opinion"
+  site: https://www.lopinion.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: "L’Opinion"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.lopinion.fr/index.rss}
+
+- id: latribune
+  name: La Tribune
+  site: https://www.latribune.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: "La Tribune"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:latribune.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr", theme: economy}
+
+- id: lobs
+  name: "L'Obs"
+  site: https://www.nouvelobs.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: true
+  ownership_name: "L’Obs"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.nouvelobs.com/rss.xml}
+
+- id: huffpost
+  name: Le HuffPost
+  site: https://www.huffingtonpost.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: "HuffPost"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.huffingtonpost.fr/feeds/index.xml}
+
+- id: slate
+  name: Slate.fr
+  site: https://www.slate.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: "Slate.fr"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.slate.fr/rss.xml}
+
+- id: tf1info
+  name: TF1 Info
+  site: https://www.tf1info.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: "TF1"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.tf1info.fr/feeds/rss-une.xml}
+
+- id: rtl
+  name: RTL
+  site: https://www.rtl.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: false
+  ownership_name: "RTL"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:rtl.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: franceinter
+  name: France Inter
+  site: https://www.radiofrance.fr/franceinter
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: "France Inter"
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.radiofrance.fr/franceinter/rss}
+
+- id: challenges
+  name: Challenges
+  site: https://www.challenges.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: "Challenges"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.challenges.fr/rss.xml, theme: economy}
+
+- id: capital
+  name: Capital
+  site: https://www.capital.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: "Capital"
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://feed.prismamediadigital.com/v1/cap/rss, theme: economy}
+
+- id: telerama
+  name: Télérama
+  site: https://www.telerama.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: partial
+  default: false
+  ownership_name: "Télérama"
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.telerama.fr/rss/une.xml, theme: culture}
+
+- id: publicsenat
+  name: Public Sénat
+  site: https://www.publicsenat.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: national
+  paywall: none
+  default: true
+  ownership_name: "Public Sénat"
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.publicsenat.fr/feed, theme: politics}
+
+- id: lyonmag
+  name: Lyon Mag
+  site: https://www.lyonmag.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: regional
+  region: "84"
+  dept: "69"
+  paywall: none
+  default: true
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://www.lyonmag.com/rss}
+
+- id: tribunedelyon
+  name: Tribune de Lyon
+  site: https://tribunedelyon.fr
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: regional
+  region: "84"
+  dept: "69"
+  paywall: partial
+  default: true
+  funding: {model: mixed}
+  feeds:
+    - {url: https://tribunedelyon.fr/feed/}
+
+- id: mediacites
+  name: Mediacités Lyon
+  site: https://www.mediacites.fr/lyon/
+  country: FR
+  lang: fr
+  camp: independent
+  scope: regional
+  region: "84"
+  dept: "69"
+  paywall: full
+  default: true
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.mediacites.fr/lyon/feed/}
+
+- id: asi
+  name: Arrêt sur images
+  site: https://www.arretsurimages.net
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: full
+  default: true
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://api.arretsurimages.net/api/public/rss/all-content}
+
+- id: altereco
+  name: Alternatives Économiques
+  site: https://www.alternatives-economiques.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.alternatives-economiques.fr/rss.xml, theme: economy}
+
+- id: politis
+  name: Politis
+  site: https://www.politis.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:politis.fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: lesjours
+  name: Les Jours
+  site: https://lesjours.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: full
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lesjours.fr/rss.xml}
+
+- id: streetpress
+  name: StreetPress
+  site: https://www.streetpress.com
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.streetpress.com/rss.xml}
+
+- id: disclose
+  name: Disclose
+  site: https://disclose.ngo
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://disclose.ngo/feed/}
+
+- id: acrimed
+  name: Acrimed
+  site: https://www.acrimed.org
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.acrimed.org/spip.php?page=backend", theme: society}
+
+- id: bonpote
+  name: Bon Pote
+  site: https://bonpote.com
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://bonpote.com/feed/, theme: environment}
+
+- id: causeur
+  name: Causeur
+  site: https://www.causeur.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.causeur.fr/feed}
+
+- id: atlantico
+  name: Atlantico
+  site: https://atlantico.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: true
+  funding: {model: ad_funded}
+  feeds:
+    - {url: https://atlantico.fr/rss}
+
+- id: contrepoints
+  name: Contrepoints
+  site: https://www.contrepoints.org
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://www.contrepoints.org/feed}
+
+- id: bvoltaire
+  name: Boulevard Voltaire
+  site: https://www.bvoltaire.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://www.bvoltaire.fr/feed/}
+
+- id: lincorrect
+  name: "L'Incorrect"
+  site: https://lincorrect.org
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: partial
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lincorrect.org/feed/}
+
+- id: frustration
+  name: Frustration
+  site: https://www.frustrationmagazine.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://www.frustrationmagazine.fr/feed/}
+
+- id: regards
+  name: Regards
+  site: https://regards.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://regards.fr/feed/}
+
+- id: lvsl
+  name: Le Vent se lève
+  site: https://lvsl.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: true
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://lvsl.fr/feed/}
+
+- id: mrmondialisation
+  name: Mr Mondialisation
+  site: https://mrmondialisation.org
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://mrmondialisation.org/feed/, theme: environment}
+
+- id: lareleve
+  name: La Relève et La Peste
+  site: https://lareleveetlapeste.fr
+  country: FR
+  lang: fr
+  camp: independent
+  scope: national
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lareleveetlapeste.fr/feed/, theme: environment}
+
+- id: letemps
+  name: Le Temps
+  site: https://www.letemps.ch
+  country: CH
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: true
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.letemps.ch/articles.rss}
+
+- id: rtbf
+  name: RTBF Info
+  site: https://www.rtbf.be/info
+  country: BE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml}
+
+- id: lesoir
+  name: Le Soir
+  site: https://www.lesoir.be
+  country: BE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.lesoir.be/rss2/2/cible_principale}
+
+- id: radiocanada
+  name: Radio-Canada
+  site: https://ici.radio-canada.ca/info
+  country: CA
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://ici.radio-canada.ca/rss/4159}
+
+- id: dw
+  name: DW (français)
+  site: https://www.dw.com/fr
+  country: DE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://rss.dw.com/rdf/rss-fr-all}
+
+- id: euronews
+  name: Euronews
+  site: https://fr.euronews.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: mixed}
+  feeds:
+    - {url: https://fr.euronews.com/rss}
+
+- id: tv5monde
+  name: TV5Monde Info
+  site: https://information.tv5monde.com
+  country: FR
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  ownership_name: "TV5 Monde"
+  funding: {model: public_service}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:information.tv5monde.com+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: swissinfo
+  name: Swissinfo
+  site: https://www.swissinfo.ch/fre
+  country: CH
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: public_service}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:swissinfo.ch/fre+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: lecourrier
+  name: Le Courrier (Genève)
+  site: https://lecourrier.ch
+  country: CH
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: partial
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lecourrier.ch/feed/}
+
+- id: mee
+  name: Middle East Eye
+  site: https://www.middleeasteye.net/fr
+  country: GB
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: unknown}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:middleeasteye.net/fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: politico
+  name: Politico Europe
+  site: https://www.politico.eu
+  country: BE
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.politico.eu/feed/}
+
+- id: nyt
+  name: The New York Times
+  site: https://www.nytimes.com
+  country: US
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: full
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml}
+
+- id: intercept
+  name: The Intercept
+  site: https://theintercept.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://theintercept.com/feed/?rss"}
+
+- id: rstatecraft
+  name: Responsible Statecraft
+  site: https://responsiblestatecraft.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://responsiblestatecraft.org/feed/, theme: geopolitics}
+
+- id: democracynow
+  name: Democracy Now!
+  site: https://www.democracynow.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://www.democracynow.org/democracynow.rss}

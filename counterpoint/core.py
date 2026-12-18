@@ -211,6 +211,25 @@ class Engine:
         self.db.put("custom_sources", custom)
         return self.source_map()[sid]
 
+    async def check_feeds(self) -> dict:
+        """Read every feed of every source, enabled or not, and record whether it works.
+
+        Articles are not stored and cache headers are not kept, so a disabled source stays out of
+        the news and the next normal refresh still gets everything."""
+        feeds = [{**f, "source_id": s["id"]} for s in self.sources() for f in s.get("feeds") or []]
+        results = await fetch_many(feeds, {})
+        now, ok = time.time(), 0
+        for res in results:
+            if res.get("error"):
+                self.db.execute("INSERT INTO feed_state(url, last_error) VALUES(?, ?) "
+                                "ON CONFLICT(url) DO UPDATE SET last_error=excluded.last_error", (res["url"], res["error"]))
+            else:
+                ok += 1
+                self.db.execute("INSERT INTO feed_state(url, last_ok, last_error, last_count) VALUES(?,?,NULL,?) "
+                                "ON CONFLICT(url) DO UPDATE SET last_ok=excluded.last_ok, last_error=NULL, "
+                                "last_count=excluded.last_count", (res["url"], now, len(res.get("items") or [])))
+        return {"feeds": len(feeds), "ok": ok, "errors": len(feeds) - ok}
+
     def feed_states(self) -> dict[str, dict]:
         return {r["url"]: r for r in self.db.query("SELECT url, last_ok, last_error, last_count FROM feed_state")}
 
@@ -282,7 +301,7 @@ class Engine:
                 "ON CONFLICT(url) DO UPDATE SET etag=excluded.etag, modified=excluded.modified, "
                 "last_ok=excluded.last_ok, last_error=NULL, last_count=excluded.last_count",
                 (url, res.get("etag"), res.get("modified"), now, len(res["items"])))
-        current = {f["url"] for f in feeds}
+        current = {f["url"] for f in feeds} | {f["url"] for s in self.sources() for f in s.get("feeds") or []}
         for old in set(state) - current:   # feeds removed or replaced: forget their old errors
             self.db.execute("DELETE FROM feed_state WHERE url=?", (old,))
         self._purge()
@@ -321,6 +340,7 @@ class Engine:
         limit = time.time() - self.settings["retention_days"] * 86400
         self.db.execute("DELETE FROM articles WHERE published < ? AND id NOT IN (SELECT article_id FROM favorites)",
                         (limit,))
+        self.db.execute("DELETE FROM article_text WHERE article_id NOT IN (SELECT id FROM articles)")
 
     # -- topics -----------------------------------------------------------------------
     def rebuild_topics(self) -> int:
