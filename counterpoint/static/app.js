@@ -1,6 +1,6 @@
 // Counterpoint web interface. No framework, no build step: easy to read, easy to host.
 const API = "api/";
-const state = {
+export const state = {
   lang: "en", t: {}, settings: {}, sources: [], sourceMap: {},
   zone: localStorage.getItem("cp.zone") || "all",
   theme: localStorage.getItem("cp.theme") || "",
@@ -10,10 +10,10 @@ const THEMES = ["politics", "geopolitics", "economy", "health", "tech", "science
   "society", "crime", "sport", "culture"];
 
 // ---------- helpers ----------
-const $ = (sel, root = document) => root.querySelector(sel);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
-function t(key, vars = {}) {
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
+export function t(key, vars = {}) {
   let s = state.t[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
   return s;
@@ -26,19 +26,19 @@ async function api(path, opts = {}) {
   if (!res.ok) throw new Error((await res.text()) || res.statusText);
   return res.json();
 }
-function ago(ts) {
+export function ago(ts) {
   const s = Date.now() / 1000 - ts;
   if (s < 90) return t("time.now");
   if (s < 3600) return t("time.min", { n: Math.round(s / 60) });
   if (s < 86400) return t("time.hour", { n: Math.round(s / 3600) });
   return t("time.day", { n: Math.round(s / 86400) });
 }
-function toast(msg) {
+export function toast(msg) {
   const el = document.createElement("div");
   el.className = "toast"; el.textContent = msg; document.body.append(el);
   setTimeout(() => el.remove(), 2200);
 }
-const countryName = (code) => {
+export const countryName = (code) => {
   try { return new Intl.DisplayNames([state.lang], { type: "region" }).of(code); } catch { return code; }
 };
 const zoneLabel = (z) => {
@@ -373,7 +373,7 @@ async function renderStatus() {
 }
 
 // ---------- router ----------
-async function loadSources() {
+export async function loadSources() {
   state.sources = await api("sources");
   state.sourceMap = Object.fromEntries(state.sources.map((s) => [s.id, s]));
 }
@@ -382,6 +382,7 @@ async function route() {
   const [page, arg] = hash.split("/");
   const name = page || "today";
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  document.body.classList.toggle("is-admin", name === "admin");
   $("#filters").classList.toggle("hidden", !["today", "latest"].includes(name));
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
@@ -393,6 +394,7 @@ async function route() {
     else if (name === "saved") await viewSaved(view);
     else if (name === "sources") await viewSources(view);
     else if (name === "settings") await viewSettings(view);
+    else if (name === "admin") await (await import("./admin.js")).viewAdmin(view, arg || "sources");
     else await viewToday(view);
   } catch (err) {
     view.innerHTML = `<p class="empty">${esc(err.message)}</p>`;

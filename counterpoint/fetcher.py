@@ -61,7 +61,8 @@ def parse_feed(content: bytes, feed_url: str, max_summary: int = 600) -> tuple[d
         outlet = None
         if google and " - " in title:
             # Google News titles end with " - Outlet"; its summary only repeats title and outlet.
-            title, _, outlet = title.rpartition(" - ")
+            head, _, outlet = title.rpartition(" - ")
+            title = head.strip() or title
             summary = ""
         if summary.startswith(title):
             summary = summary[len(title):].strip(" -–:")

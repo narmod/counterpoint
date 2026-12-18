@@ -31,6 +31,17 @@ Then open http://localhost:8780, go to **Settings**, enter your town, and pick y
 With Docker Compose (QNAP Container Station, Synology, Unraid…), see [`docker-compose.yml`](docker-compose.yml).
 Keep `/data` on a folder you back up: it holds the database and the cached reference data.
 
+### Admin page
+
+**Admin** (`#/admin`) edits everything without touching files: each source (name, side, scope, region,
+paywall, RSS feeds with a test button, owners, funding and press aid with evidence links), the advanced
+settings (refresh, retention, how articles are grouped into topics), the independence score scale, and a
+backup / restore of the whole configuration. Changes are stored in `/data`; the shipped catalogue is never
+modified, and "Back to the original entry" undoes an edit.
+
+Set `COUNTERPOINT_ADMIN_PASSWORD` to protect it. Without it, anyone who can reach the app can open the
+admin page, which is fine on a home network but not on the internet.
+
 ### Without Docker
 
 ```bash

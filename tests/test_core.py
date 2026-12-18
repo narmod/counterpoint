@@ -100,3 +100,33 @@ def test_google_news_titles_lose_outlet_suffix():
     _, items = parse_feed(xml, "https://news.google.com/rss/search?q=site:lejdd.fr")
     assert items[0]["title"] == "Budget : le vote repousse"
     assert items[0]["source_name"] == "Le JDD" and items[0]["summary"] == ""
+
+
+def test_cluster_keeps_apart_two_stories_about_the_same_person():
+    import random
+    rnd = random.Random(1)
+    filler_words = ("gouvernement budget police match incendie tempête hôpital école prix entreprise grève accident "
+                    "tribunal ministre député sénat climat guerre paix récolte trafic retraite salaire loyer "
+                    "vaccin festival orage neige route train usine").split()
+    filler = [art(1000 + k, f"f{k % 20}", "mainstream", " ".join(rnd.sample(filler_words, 8)),
+                  " ".join(rnd.sample(filler_words, 20)), h=(k % 40)) for k in range(400)]
+    name = "Paul Durandeau"
+    story = [
+        art(101, "lemonde", "mainstream", f"Polémique après le baptême d'un tunnelier « Rachel Carson » par {name}",
+            f"Les héritiers de la biologiste dénoncent une usurpation après l'inauguration du tunnelier par {name}."),
+        art(102, "reporterre", "independent", f"{name} baptise un tunnelier du nom de Rachel Carson, les écologistes outrés",
+            f"Le maire {name} a inauguré un microtunnelier nommé Rachel, en hommage à la biologiste Carson."),
+        art(103, "sudradio", "independent", f"Que vaut la proposition de {name} de privatiser l'assurance maladie ?",
+            f"{name} veut confier les remboursements de base à des assureurs privés."),
+        art(104, "ledauphine", "mainstream", f"À droite, le soutien à {name} se cristallise",
+            f"La dynamique de {name} inquiète les autres candidats de la droite avant le premier tour."),
+        art(105, "franceinfo", "mainstream", f"{name} veut supprimer les agences régionales de santé",
+            f"Le candidat {name} propose de confier leurs missions aux préfets."),
+        art(106, "lefigaro", "mainstream", f"{name} se met en retrait de son association d'élus",
+            f"{name} veut se consacrer à sa campagne présidentielle."),
+    ]
+    groups = [sorted(t.article_ids) for t in cluster(filler + story)]
+    assert [101, 102] in groups
+    for g in groups:
+        mine = set(g) & {101, 102, 103, 104, 105, 106}
+        assert mine <= {101, 102} or len(mine) == 1, g

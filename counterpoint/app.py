@@ -9,13 +9,16 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+import hmac
+
+from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .abroad import seen_from_abroad
-from .core import Engine
+from .core import DEFAULT_SETTINGS, Engine
+from .scoring import default_params
 from .fetcher import discover
 from .geo import distance_km
 from .text import fold
@@ -28,6 +31,10 @@ STATIC = Path(__file__).parent / "static"
 I18N = Path(__file__).parent / "i18n"
 
 engine = Engine(DATA_DIR)
+ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
+USER_SETTINGS = ("language", "home", "radius_km", "excluded_words", "show_paywalled")
+ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
+                     "min_sources")
 
 
 async def _scheduler():
@@ -93,7 +100,7 @@ def put_settings(patch: dict = Body(...)):
         h["dept_name"] = engine.geo.department_name(h.get("dept"))
         h["region_name"] = engine.geo.region_name(h.get("region"))
         patch["home"] = h
-    return engine.update_settings(patch)
+    return engine.update_settings({k: v for k, v in patch.items() if k in USER_SETTINGS})
 
 
 @app.get("/api/geo/search")
@@ -187,6 +194,131 @@ async def topic_abroad(topic_id: int):
 @app.post("/api/refresh")
 async def refresh():
     return await engine.refresh()
+
+
+# -- admin ------------------------------------------------------------------------------
+# Optional password (environment variable COUNTERPOINT_ADMIN_PASSWORD). Without it the admin
+# page is open to anyone who can reach the app, which is fine on a home network.
+def admin_auth(x_admin_password: str = Header(default="")):
+    if ADMIN_PASSWORD and not hmac.compare_digest(x_admin_password.encode(), ADMIN_PASSWORD.encode()):
+        raise HTTPException(401, "admin password required")
+
+
+@app.get("/api/admin/auth")
+def admin_auth_info(x_admin_password: str = Header(default="")):
+    ok = not ADMIN_PASSWORD or hmac.compare_digest(x_admin_password.encode(), ADMIN_PASSWORD.encode())
+    return {"required": bool(ADMIN_PASSWORD), "ok": ok}
+
+
+@app.get("/api/admin/sources", dependencies=[Depends(admin_auth)])
+def admin_sources():
+    states = engine.feed_states()
+    counts = engine.source_counts()
+    out = []
+    for s in engine.sources():
+        feeds = [{**f, "state": states.get(f["url"])} for f in s.get("feeds") or []]
+        out.append({**s, "feeds": feeds, "articles": counts.get(s["id"], 0)})
+    return out
+
+
+def _bad(exc: Exception):
+    raise HTTPException(400, str(exc))
+
+
+@app.put("/api/admin/sources/{source_id}", dependencies=[Depends(admin_auth)])
+def admin_update_source(source_id: str, body: dict = Body(...)):
+    try:
+        src = engine.update_source(source_id, body)
+    except KeyError:
+        raise HTTPException(404)
+    except (ValueError, TypeError) as exc:
+        _bad(exc)
+    engine.rebuild_topics()
+    return src
+
+
+@app.delete("/api/admin/sources/{source_id}/override", dependencies=[Depends(admin_auth)])
+def admin_reset_source(source_id: str):
+    if source_id not in engine.source_map():
+        raise HTTPException(404)
+    src = engine.reset_source(source_id)
+    engine.rebuild_topics()
+    return src
+
+
+@app.post("/api/admin/sources", dependencies=[Depends(admin_auth)])
+async def admin_create_source(body: dict = Body(...)):
+    try:
+        src = engine.create_source(body)
+    except (ValueError, TypeError) as exc:
+        _bad(exc)
+    asyncio.create_task(engine.refresh())
+    return src
+
+
+@app.delete("/api/admin/sources/{source_id}", dependencies=[Depends(admin_auth)])
+def admin_delete_source(source_id: str):
+    if not engine.remove_custom_source(source_id):
+        raise HTTPException(400, "catalogue sources cannot be deleted: disable them instead")
+    engine.rebuild_topics()
+    return {"ok": True}
+
+
+@app.post("/api/admin/feeds/test", dependencies=[Depends(admin_auth)])
+async def admin_test_feed(body: dict = Body(...)):
+    url = (body.get("url") or "").strip()
+    if not url:
+        raise HTTPException(400, "url required")
+    return await discover(url)
+
+
+@app.get("/api/admin/settings", dependencies=[Depends(admin_auth)])
+def admin_settings():
+    s = engine.settings
+    return {"values": {k: s[k] for k in ADVANCED_SETTINGS},
+            "defaults": {k: DEFAULT_SETTINGS[k] for k in ADVANCED_SETTINGS},
+            "scoring": engine.scoring_params, "scoring_defaults": default_params()}
+
+
+@app.put("/api/admin/settings", dependencies=[Depends(admin_auth)])
+def admin_put_settings(body: dict = Body(...)):
+    patch = {}
+    limits = {"refresh_minutes": (5, 1440), "retention_days": (1, 90), "topic_hours": (12, 240),
+              "cluster_threshold": (0.05, 0.9), "event_threshold": (0.0, 0.9), "min_sources": (2, 10)}
+    for k, (lo, hi) in limits.items():
+        if k in (body.get("values") or {}):
+            try:
+                v = float(body["values"][k])
+            except (TypeError, ValueError):
+                _bad(ValueError(k))
+            v = min(hi, max(lo, v))
+            patch[k] = int(v) if isinstance(DEFAULT_SETTINGS[k], int) else v
+    if "scoring" in body:
+        patch["scoring"] = body["scoring"] or {}
+    engine.update_settings(patch)
+    engine.rebuild_topics()
+    return admin_settings()
+
+
+@app.post("/api/admin/rebuild", dependencies=[Depends(admin_auth)])
+def admin_rebuild():
+    return {"topics": engine.rebuild_topics()}
+
+
+@app.get("/api/admin/export", dependencies=[Depends(admin_auth)])
+def admin_export():
+    return JSONResponse(engine.export_config(),
+                        headers={"Content-Disposition": 'attachment; filename="counterpoint-config.json"'})
+
+
+@app.post("/api/admin/import", dependencies=[Depends(admin_auth)])
+def admin_import(body: dict = Body(...)):
+    try:
+        engine.import_config(body)
+    except ValueError as exc:
+        _bad(exc)
+    engine.rebuild_topics()
+    return {"ok": True}
 
 
 # -- favorites --------------------------------------------------------------------------

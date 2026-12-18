@@ -15,7 +15,7 @@ from .db import DB
 from .fetcher import fetch_many
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
-from .scoring import score_source
+from .scoring import merge_params, score_source
 from .summarize import digest
 
 log = logging.getLogger(__name__)
@@ -29,7 +29,20 @@ DEFAULT_SETTINGS = {
     "retention_days": 7,
     "excluded_words": [],
     "show_paywalled": True,
+    # advanced (admin page)
+    "topic_hours": 72,           # how far back topics are built
+    "cluster_threshold": clustering.THRESHOLD,
+    "event_threshold": clustering.EVENT_THRESHOLD,
+    "min_sources": 2,            # a topic needs at least this many different outlets
+    "scoring": {},               # overrides of the independence scale (see scoring.default_params)
 }
+
+# Fields of a source the admin page can change.
+EDITABLE = ("name", "site", "country", "lang", "camp", "scope", "region", "dept", "paywall", "default",
+            "ownership_name", "ownership", "funding", "feeds", "notes")
+CAMPS = ("mainstream", "independent")
+SCOPES = ("local", "regional", "national", "international")
+PAYWALLS = ("none", "partial", "full", "unknown")
 
 
 def slug(text: str) -> str:
@@ -67,16 +80,21 @@ class Engine:
     def sources(self) -> list[dict]:
         prefs = self.db.get("source_prefs") or {}
         custom = self.db.get("custom_sources") or []
+        overrides = self.db.get("source_overrides") or {}
+        params = self.scoring_params
         out = []
         for src in self.catalogue + custom:
             s = dict(src)
+            if s["id"] in overrides:
+                s.update(overrides[s["id"]])
+                s["overridden"] = True
             p = prefs.get(s["id"], {})
             s["enabled"] = p.get("enabled", s.get("default", False))
             s["camp"] = p.get("camp", s.get("camp", "independent"))
             s["custom"] = src in custom
             owners = self.ownership.owners(s["ownership_name"]) if s.get("ownership_name") else None
             s["owners"] = owners
-            s["independence"] = score_source(s, owners)
+            s["independence"] = score_source(s, owners, params)
             out.append(s)
         return out
 
@@ -111,6 +129,109 @@ class Engine:
         self.db.put("custom_sources", kept)
         self.db.execute("DELETE FROM articles WHERE source_id=?", (source_id,))
         return len(kept) != len(custom)
+
+    # -- admin ------------------------------------------------------------------------
+    @property
+    def scoring_params(self) -> dict:
+        return merge_params(self.settings.get("scoring"))
+
+    @staticmethod
+    def clean_source(data: dict) -> dict:
+        """Validate what the admin form sends; unknown fields are dropped."""
+        out = {k: data[k] for k in EDITABLE if k in data}
+        if "name" in out:
+            out["name"] = str(out["name"]).strip()[:80]
+            if not out["name"]:
+                raise ValueError("name required")
+        if out.get("camp") not in (None, *CAMPS):
+            raise ValueError("camp")
+        if out.get("scope") not in (None, *SCOPES):
+            raise ValueError("scope")
+        if out.get("paywall") not in (None, *PAYWALLS):
+            raise ValueError("paywall")
+        if "feeds" in out:
+            feeds = []
+            for f in out["feeds"] or []:
+                f = {"url": f} if isinstance(f, str) else dict(f)
+                url = str(f.get("url") or "").strip()
+                if not url.startswith(("http://", "https://")):
+                    continue
+                feeds.append({k: v for k, v in {"url": url, "theme": f.get("theme") or None,
+                                                "scope": f.get("scope") or None}.items() if v})
+            out["feeds"] = feeds
+        if "funding" in out:
+            fd = dict(out["funding"] or {})
+            fd = {k: v for k, v in fd.items() if v not in (None, "", {})}
+            if isinstance(fd.get("press_aid_eur"), str):
+                fd["press_aid_eur"] = float(fd["press_aid_eur"] or 0)
+            out["funding"] = fd
+        for k in ("region", "dept", "country", "lang", "ownership_name", "notes", "site"):
+            if k in out and isinstance(out[k], str):
+                out[k] = out[k].strip() or None
+        return out
+
+    def update_source(self, source_id: str, data: dict) -> dict:
+        data = self.clean_source(data)
+        custom = self.db.get("custom_sources") or []
+        for c in custom:
+            if c["id"] == source_id:
+                c.update(data)
+                self.db.put("custom_sources", custom)
+                break
+        else:
+            if not any(c["id"] == source_id for c in self.catalogue):
+                raise KeyError(source_id)
+            overrides = self.db.get("source_overrides") or {}
+            overrides.setdefault(source_id, {}).update(data)
+            self.db.put("source_overrides", overrides)
+        if "camp" in data:   # the camp chosen in the admin page wins over the reader's old choice
+            prefs = self.db.get("source_prefs") or {}
+            prefs.get(source_id, {}).pop("camp", None)
+            self.db.put("source_prefs", prefs)
+        return self.source_map()[source_id]
+
+    def reset_source(self, source_id: str) -> dict:
+        overrides = self.db.get("source_overrides") or {}
+        overrides.pop(source_id, None)
+        self.db.put("source_overrides", overrides)
+        return self.source_map()[source_id]
+
+    def create_source(self, data: dict) -> dict:
+        data = self.clean_source(data)
+        if not data.get("name"):
+            raise ValueError("name required")
+        custom = self.db.get("custom_sources") or []
+        ids = {s["id"] for s in self.catalogue + custom}
+        sid, n = slug(data["name"]), 2
+        while sid in ids:
+            sid, n = f"{slug(data['name'])}-{n}", n + 1
+        src = {"id": sid, "camp": "independent", "scope": "national", "paywall": "unknown", "default": True,
+               "funding": {"model": "unknown"}, "feeds": [], **data}
+        custom.append(src)
+        self.db.put("custom_sources", custom)
+        return self.source_map()[sid]
+
+    def feed_states(self) -> dict[str, dict]:
+        return {r["url"]: r for r in self.db.query("SELECT url, last_ok, last_error, last_count FROM feed_state")}
+
+    def source_counts(self) -> dict[str, int]:
+        rows = self.db.query("SELECT source_id, COUNT(*) AS n FROM articles GROUP BY source_id")
+        return {r["source_id"]: r["n"] for r in rows}
+
+    def export_config(self) -> dict:
+        return {"counterpoint_config": 1, "settings": self.settings,
+                "source_prefs": self.db.get("source_prefs") or {},
+                "source_overrides": self.db.get("source_overrides") or {},
+                "custom_sources": self.db.get("custom_sources") or []}
+
+    def import_config(self, cfg: dict) -> None:
+        if cfg.get("counterpoint_config") != 1:
+            raise ValueError("not a Counterpoint configuration file")
+        settings = {k: v for k, v in (cfg.get("settings") or {}).items() if k in DEFAULT_SETTINGS}
+        self.db.put("settings", {**DEFAULT_SETTINGS, **settings})
+        for key in ("source_prefs", "source_overrides", "custom_sources"):
+            if key in cfg:
+                self.db.put(key, cfg[key])
 
     def _home_feeds(self) -> list[dict]:
         """Google News searches for the home town: catches small local news no outlet syndicates."""
@@ -161,6 +282,9 @@ class Engine:
                 "ON CONFLICT(url) DO UPDATE SET etag=excluded.etag, modified=excluded.modified, "
                 "last_ok=excluded.last_ok, last_error=NULL, last_count=excluded.last_count",
                 (url, res.get("etag"), res.get("modified"), now, len(res["items"])))
+        current = {f["url"] for f in feeds}
+        for old in set(state) - current:   # feeds removed or replaced: forget their old errors
+            self.db.execute("DELETE FROM feed_state WHERE url=?", (old,))
         self._purge()
         self.rebuild_topics()
         self.last_refresh = now
@@ -200,18 +324,20 @@ class Engine:
 
     # -- topics -----------------------------------------------------------------------
     def rebuild_topics(self) -> int:
-        since = time.time() - 72 * 3600
+        st = self.settings
+        since = time.time() - float(st["topic_hours"]) * 3600
         smap = self.source_map()
         smap.setdefault("googlenews-local", {"camp": "mainstream"})
         arts = self.db.query("SELECT id, source_id, title, summary, published, themes FROM articles "
                              "WHERE published >= ?", (since,))
-        topics = clustering.cluster(arts)
+        topics = clustering.cluster(arts, threshold=float(st["cluster_threshold"]),
+                                    event_threshold=float(st["event_threshold"]))
         by_id = {a["id"]: a for a in arts}
         self.db.execute("UPDATE articles SET topic_id=NULL")
         self.db.execute("DELETE FROM topics")
         kept = 0
         for t in topics:
-            if len(t.sources) < 2:
+            if len(t.sources) < max(2, int(st["min_sources"])):
                 continue
             members = [dict(by_id[i], camp=smap.get(by_id[i]["source_id"], {}).get("camp")) for i in t.article_ids]
             tid = min(t.article_ids)

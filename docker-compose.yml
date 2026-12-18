@@ -14,3 +14,5 @@ services:
       - /share/Container/counterpoint:/data
     environment:
       - TZ=Europe/Paris
+      # Uncomment to protect the admin page with a password:
+      # - COUNTERPOINT_ADMIN_PASSWORD=choose-a-password

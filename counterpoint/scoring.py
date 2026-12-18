@@ -32,9 +32,32 @@ MODEL_BASE = {             # used when the revenue breakdown is not published
 # Penalty for full ownership; scaled by the share each ultimate owner effectively holds.
 OWNER_PENALTY = {"billionaire": -30, "company": -15, "state": -10, "cooperative": -8, "person": -5, "non_profit": 0}
 
+INDEPENDENT_BONUS = 5          # outlet owned by its staff or readers (no owner in the dataset)
+PRESS_AID_POINTS_PER_MEUR = 1  # points removed per million euros of yearly press aid
+PRESS_AID_MAX = 10
 
-def score_source(source: dict, owners: dict | None) -> dict:
+
+def default_params() -> dict:
+    """The scale, as the admin page shows and edits it."""
+    return {"funding_weights": dict(FUNDING_WEIGHTS), "model_base": dict(MODEL_BASE),
+            "owner_penalty": dict(OWNER_PENALTY), "independent_bonus": INDEPENDENT_BONUS,
+            "press_aid_points_per_meur": PRESS_AID_POINTS_PER_MEUR, "press_aid_max": PRESS_AID_MAX}
+
+
+def merge_params(overrides: dict | None) -> dict:
+    p = default_params()
+    for k, v in (overrides or {}).items():
+        if isinstance(p.get(k), dict) and isinstance(v, dict):
+            p[k].update({kk: float(vv) for kk, vv in v.items() if kk in p[k] and isinstance(vv, (int, float))})
+        elif k in p and isinstance(v, (int, float)):
+            p[k] = v
+    return p
+
+
+def score_source(source: dict, owners: dict | None, params: dict | None = None) -> dict:
     """source: catalogue entry (see data/sources.yaml); owners: result of Ownership.owners()."""
+    p = params or default_params()
+    FUNDING_WEIGHTS, MODEL_BASE, OWNER_PENALTY = p["funding_weights"], p["model_base"], p["owner_penalty"]
     funding = source.get("funding") or {}
     shares = {k: v for k, v in (funding.get("shares") or {}).items() if isinstance(v, (int, float))}
     reasons: list[dict] = []
@@ -70,14 +93,15 @@ def score_source(source: dict, owners: dict | None) -> dict:
                                 "evidence": owners["credit"]["url"]})
         if confidence == "low":
             confidence = "medium"
-    elif source.get("ownership", {}).get("independent"):
-        penalty += 5
-        reasons.append({"key": "owner_independent", "value": 5,
+    elif (source.get("ownership") or {}).get("independent") and p["independent_bonus"]:
+        bonus = round(p["independent_bonus"])
+        penalty += bonus
+        reasons.append({"key": "owner_independent", "value": bonus,
                         "evidence": source["ownership"].get("evidence")})
 
     aid = funding.get("press_aid_eur")
     if isinstance(aid, (int, float)) and aid > 0:
-        cut = -min(10, round(aid / 1_000_000))
+        cut = -min(round(p["press_aid_max"]), round(aid / 1_000_000 * p["press_aid_points_per_meur"]))
         if cut:
             penalty += cut
             reasons.append({"key": "press_aid", "value": cut, "amount": aid,

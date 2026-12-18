@@ -1,0 +1,335 @@
+// Admin page: edit every source (identity, feeds, owners, funding), advanced settings,
+// the independence scale, and save / restore the whole configuration.
+import { $, esc, safeUrl, t, toast, ago, countryName, state, loadSources } from "./app.js";
+
+const THEMES = ["", "politics", "geopolitics", "economy", "health", "tech", "science", "environment",
+  "society", "crime", "sport", "culture"];
+const CAMPS = ["mainstream", "independent"];
+const SCOPES = ["local", "regional", "national", "international"];
+const PAYWALLS = ["none", "partial", "full", "unknown"];
+const MODELS = ["reader_funded", "donation_funded", "mixed", "ad_funded", "public_service", "unknown"];
+const SHARES = ["readers", "donations", "foundation", "advertising", "state", "owner", "other"];
+
+async function aapi(path, opts = {}) {
+  const res = await fetch("api/admin/" + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", "X-Admin-Password": sessionStorage.getItem("cp.admin") || "" },
+    body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
+  });
+  if (res.status === 401) { sessionStorage.removeItem("cp.admin"); throw new Error(t("admin.auth.wrong")); }
+  if (!res.ok) {
+    let msg = await res.text();
+    try { msg = JSON.parse(msg).detail || msg; } catch { /* plain text */ }
+    throw new Error(msg || res.statusText);
+  }
+  return res.json();
+}
+
+const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(label)}</option>`;
+const field = (label, html, help = "") => `<label>${esc(label)}${html}${help ? `<span class="help">${esc(help)}</span>` : ""}</label>`;
+const input = (name, value, type = "text", extra = "") => `<input type="${type}" name="${name}" value="${esc(value ?? "")}" ${extra}>`;
+
+function feedStatus(f) {
+  const st = f.state;
+  if (!st) return `<span class="fstate unk">${esc(t("admin.feed.never"))}</span>`;
+  if (st.last_error) return `<span class="fstate bad" title="${esc(st.last_error)}">${esc(t("admin.feed.error"))} · ${esc(st.last_error)}</span>`;
+  return `<span class="fstate ok">${esc(t("admin.feed.ok", { n: st.last_count ?? 0 }))}${st.last_ok ? " · " + ago(st.last_ok) : ""}</span>`;
+}
+
+// ---------------------------------------------------------------- entry point
+export async function viewAdmin(el, tab = "sources") {
+  const auth = await aapi("auth").catch(() => ({ required: true, ok: false }));
+  if (!auth.ok) return askPassword(el, tab, auth.required);
+  el.innerHTML = `<div class="admin">
+    <h2 class="section-title">${esc(t("admin.title"))}<small>${esc(t("admin.subtitle"))}</small></h2>
+    <nav class="admin-tabs">${["sources", "settings", "scale", "backup"].map((k) =>
+      `<a href="#/admin/${k}" class="${k === tab ? "active" : ""}">${esc(t("admin.tab." + k))}</a>`).join("")}</nav>
+    <div id="admin-body">${'<div class="skeleton"></div>'}</div></div>`;
+  const body = $("#admin-body");
+  try {
+    if (tab === "settings") await tabSettings(body);
+    else if (tab === "scale") await tabScale(body);
+    else if (tab === "backup") tabBackup(body);
+    else await tabSources(body);
+  } catch (err) {
+    body.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
+  }
+}
+
+function askPassword(el, tab) {
+  el.innerHTML = `<form class="form" id="pw"><h2 class="section-title">${esc(t("admin.title"))}</h2>
+    ${field(t("admin.auth.password"), input("pw", "", "password", 'autocomplete="current-password" required'), t("admin.auth.help"))}
+    <div><button class="btn" type="submit">${esc(t("admin.auth.enter"))}</button></div></form>`;
+  $("#pw").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sessionStorage.setItem("cp.admin", e.target.pw.value);
+    viewAdmin(el, tab).catch((err) => toast(err.message));
+  });
+}
+
+// ---------------------------------------------------------------- sources
+async function tabSources(body) {
+  const sources = await aapi("sources");
+  const row = (s) => {
+    const bad = s.feeds.filter((f) => f.state?.last_error).length;
+    const ok = s.feeds.filter((f) => f.state && !f.state.last_error).length;
+    const flag = !s.feeds.length ? `<span class="fstate unk">${esc(t("sources.nofeed"))}</span>`
+      : bad ? `<span class="fstate bad">${esc(t("admin.feeds.bad", { n: bad, total: s.feeds.length }))}</span>`
+      : ok ? `<span class="fstate ok">${esc(t("admin.feeds.count", { n: ok }))}</span>`
+      : `<span class="fstate unk">${esc(t("admin.feeds.unread", { n: s.feeds.length }))}</span>`;
+    return `<tr data-name="${esc((s.name + " " + s.id).toLowerCase())}">
+      <td><b>${esc(s.name)}</b>${s.custom ? ` <span class="pill">${esc(t("admin.custom"))}</span>` : ""}${s.overridden ? ` <span class="pill">${esc(t("admin.modified"))}</span>` : ""}
+        <div class="meta">${esc(t("camp." + s.camp + ".short"))} · ${esc(t("scope." + s.scope))}${s.enabled ? "" : " · " + esc(t("admin.disabled"))}</div></td>
+      <td>${flag}</td>
+      <td class="num">${s.articles}</td>
+      <td class="num">${s.independence?.score ?? ""}</td>
+      <td><button class="btn ghost" data-edit="${esc(s.id)}">${esc(t("admin.edit"))}</button></td></tr>`;
+  };
+  body.innerHTML = `<div class="admin-bar"><input class="search" type="search" id="filter" placeholder="${esc(t("admin.search"))}">
+      <button class="btn" id="new">${esc(t("admin.new"))}</button></div>
+    <table class="admin-table"><thead><tr><th>${esc(t("admin.col.source"))}</th><th>${esc(t("admin.col.feeds"))}</th>
+      <th class="num">${esc(t("admin.col.articles"))}</th><th class="num">${esc(t("admin.col.score"))}</th><th></th></tr></thead>
+      <tbody>${sources.map(row).join("")}</tbody></table>`;
+  $("#filter").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    body.querySelectorAll("tbody tr").forEach((tr) => (tr.hidden = q && !tr.dataset.name.includes(q)));
+  });
+  $("#new").addEventListener("click", () => editSource(null, body));
+  body.onclick = (e) => {   // one handler only: this tab is re-rendered after each save
+    const b = e.target.closest("[data-edit]");
+    if (b) editSource(sources.find((s) => s.id === b.dataset.edit), body);
+  };
+}
+
+function editSource(src, body) {
+  const s = src || { name: "", camp: "independent", scope: "national", paywall: "unknown", default: true,
+    funding: { model: "unknown" }, feeds: [], ownership: {} };
+  const fd = s.funding || {};
+  const own = s.ownership || {};
+  const chain = s.owners?.ultimate?.length
+    ? s.owners.ultimate.map((o) => `${esc(o.name)} <span class="meta">(${esc(t("admin.kind." + o.kind))}${o.share != null ? ", " + Math.round(o.share * 100) + " %" : ""})</span>`).join(", ")
+    : esc(t("admin.owners.none"));
+  const dlg = document.createElement("dialog");
+  dlg.className = "admin-dialog";
+  dlg.innerHTML = `<button class="close" aria-label="close">×</button>
+    <form class="form wide" id="src-form">
+    <h3>${esc(src ? s.name : t("admin.new"))}</h3>
+    <fieldset><legend>${esc(t("admin.sec.identity"))}</legend><div class="grid2">
+      ${field(t("admin.f.name"), input("name", s.name, "text", "required"))}
+      ${field(t("admin.f.site"), input("site", s.site, "url"))}
+      ${field(t("admin.f.camp"), `<select name="camp">${CAMPS.map((c) => opt(c, s.camp, t("camp." + c))).join("")}</select>`)}
+      ${field(t("admin.f.scope"), `<select name="scope">${SCOPES.map((c) => opt(c, s.scope, t("scope." + c))).join("")}</select>`)}
+      ${field(t("admin.f.country"), input("country", s.country, "text", 'maxlength="2" placeholder="FR"'), s.country ? countryName(s.country) : "")}
+      ${field(t("admin.f.lang"), input("lang", s.lang, "text", 'maxlength="5" placeholder="fr"'))}
+      ${field(t("admin.f.region"), input("region", s.region, "text", 'placeholder="84"'), t("admin.f.region.help"))}
+      ${field(t("admin.f.dept"), input("dept", s.dept, "text", 'placeholder="38"'))}
+      ${field(t("admin.f.paywall"), `<select name="paywall">${PAYWALLS.map((c) => opt(c, s.paywall, t("paywall." + c))).join("")}</select>`)}
+      <label class="check"><input type="checkbox" name="default" ${s.default ? "checked" : ""}> ${esc(t("admin.f.default"))}</label>
+    </div>${field(t("admin.f.notes"), `<textarea name="notes">${esc(s.notes || "")}</textarea>`)}</fieldset>
+
+    <fieldset><legend>${esc(t("admin.sec.feeds"))}</legend>
+      <div id="feeds">${(s.feeds || []).map((f) => feedRow(f)).join("")}</div>
+      <div class="line"><input type="url" id="feed-new" placeholder="${esc(t("admin.feed.placeholder"))}">
+        <button type="button" class="btn ghost" id="feed-find">${esc(t("admin.feed.find"))}</button></div>
+      <div id="feed-found"></div></fieldset>
+
+    <fieldset><legend>${esc(t("admin.sec.owners"))}</legend>
+      ${field(t("admin.f.ownership_name"), input("ownership_name", s.ownership_name), t("admin.f.ownership_name.help"))}
+      <p class="meta">${esc(t("admin.owners.found"))} : ${chain}</p>
+      <label class="check"><input type="checkbox" name="own_independent" ${own.independent ? "checked" : ""}> ${esc(t("admin.f.independent"))}</label>
+      ${field(t("admin.f.evidence"), input("own_evidence", own.evidence, "url"))}</fieldset>
+
+    <fieldset><legend>${esc(t("admin.sec.funding"))}</legend>
+      ${field(t("admin.f.model"), `<select name="model">${MODELS.map((m) => opt(m, fd.model || "unknown", t("score.reason.model_" + m))).join("")}</select>`)}
+      <p class="meta">${esc(t("admin.f.shares.help"))}</p>
+      <div class="grid4">${SHARES.map((k) => field(t("admin.share." + k), input("share_" + k, fd.shares?.[k], "number", 'min="0" max="100" step="1"'))).join("")}</div>
+      ${field(t("admin.f.evidence"), input("fund_evidence", fd.evidence, "url"), t("admin.f.evidence.help"))}
+      <div class="grid2">${field(t("admin.f.aid"), input("press_aid_eur", fd.press_aid_eur, "number", 'min="0" step="1000"'))}
+      ${field(t("admin.f.aid_evidence"), input("press_aid_evidence", fd.press_aid_evidence, "url"))}</div></fieldset>
+
+    <div class="actions">
+      <button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      ${src?.overridden ? `<button class="btn ghost" type="button" id="reset">${esc(t("admin.reset"))}</button>` : ""}
+      ${src?.custom ? `<button class="btn ghost danger" type="button" id="delete">${esc(t("sources.delete"))}</button>` : ""}
+      ${src ? `<span class="meta">${esc(t("admin.score.now", { n: s.independence?.score ?? "?" }))}</span>` : ""}
+    </div></form>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const close = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", async (e) => {
+    if (e.target === dlg || e.target.closest(".close")) return close();
+    const rm = e.target.closest("[data-rm]");
+    if (rm) rm.closest(".feed-row").remove();
+    const test = e.target.closest("[data-test]");
+    if (test) {
+      const r = test.closest(".feed-row");
+      const out = r.querySelector(".fstate");
+      out.className = "fstate unk"; out.textContent = t("admin.feed.testing");
+      const res = await aapi("feeds/test", { method: "POST", body: { url: r.querySelector("[name=furl]").value } }).catch((err) => ({ error: err.message }));
+      const hit = res.feeds?.[0];
+      out.className = "fstate " + (hit ? "ok" : "bad");
+      out.textContent = hit ? t("admin.feed.ok", { n: hit.items }) + (hit.url !== r.querySelector("[name=furl]").value ? " → " + hit.url : "") : (res.error || t("sources.add.none"));
+      if (hit) r.querySelector("[name=furl]").value = hit.url;
+    }
+    const add = e.target.closest("[data-add]");
+    if (add) { $("#feeds", dlg).insertAdjacentHTML("beforeend", feedRow({ url: add.dataset.add })); add.remove(); }
+  });
+  $("#feed-find", dlg).addEventListener("click", async () => {
+    const url = $("#feed-new", dlg).value.trim() || $("[name=site]", dlg).value.trim();
+    if (!url) return;
+    const box = $("#feed-found", dlg);
+    box.innerHTML = `<p class="meta">${esc(t("sources.add.searching"))}</p>`;
+    const res = await aapi("feeds/test", { method: "POST", body: { url } }).catch((err) => ({ feeds: [], error: err.message }));
+    box.innerHTML = res.feeds?.length
+      ? res.feeds.map((f) => `<button type="button" class="chip" data-add="${esc(f.url)}">+ ${esc(f.title || f.url)} · ${esc(t("sources.add.items", { n: f.items }))}</button>`).join("")
+      : `<p class="meta">${esc(res.error || t("sources.add.none"))} ${esc(t("admin.feed.google"))}</p>`;
+  });
+  $("#reset", dlg)?.addEventListener("click", async () => {
+    await aapi(`sources/${src.id}/override`, { method: "DELETE" });
+    toast(t("settings.saved")); close(); reload(body);
+  });
+  $("#delete", dlg)?.addEventListener("click", async () => {
+    if (!confirmInline($("#delete", dlg))) return;
+    await aapi(`sources/${src.id}`, { method: "DELETE" });
+    toast(t("settings.saved")); close(); reload(body);
+  });
+  $("#src-form", dlg).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const shares = {};
+    for (const k of SHARES) { const v = f["share_" + k].value; if (v !== "") shares[k] = +v; }
+    const data = {
+      name: f.name.value, site: f.site.value, camp: f.camp.value, scope: f.scope.value,
+      country: f.country.value.toUpperCase(), lang: f.lang.value.toLowerCase(), region: f.region.value, dept: f.dept.value,
+      paywall: f.paywall.value, default: f.default.checked, notes: f.notes.value,
+      ownership_name: f.ownership_name.value,
+      ownership: { independent: f.own_independent.checked, evidence: f.own_evidence.value || undefined },
+      funding: { model: f.model.value, shares: Object.keys(shares).length ? shares : undefined,
+        evidence: f.fund_evidence.value || undefined,
+        press_aid_eur: f.press_aid_eur.value ? +f.press_aid_eur.value : undefined,
+        press_aid_evidence: f.press_aid_evidence.value || undefined },
+      feeds: [...dlg.querySelectorAll(".feed-row")].map((r) => ({
+        url: r.querySelector("[name=furl]").value.trim(), theme: r.querySelector("[name=ftheme]").value,
+        scope: r.querySelector("[name=fscope]").value })).filter((x) => x.url),
+    };
+    try {
+      if (src) await aapi("sources/" + src.id, { method: "PUT", body: data });
+      else await aapi("sources", { method: "POST", body: data });
+      toast(t("settings.saved")); close(); reload(body);
+    } catch (err) { toast(err.message); }
+  });
+}
+
+function confirmInline(btn) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = "1"; btn.textContent = t("admin.confirm");
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = t("sources.delete"); }, 4000);
+  return false;
+}
+
+function feedRow(f) {
+  return `<div class="feed-row">
+    <input type="url" name="furl" value="${esc(f.url || "")}" aria-label="URL">
+    <select name="ftheme" aria-label="${esc(t("admin.feed.theme"))}">${THEMES.map((x) => opt(x, f.theme, x ? t("theme." + x) : t("admin.feed.anytheme"))).join("")}</select>
+    <select name="fscope" aria-label="${esc(t("admin.f.scope"))}">${["", ...SCOPES].map((x) => opt(x, f.scope, x ? t("scope." + x) : t("admin.feed.samescope"))).join("")}</select>
+    <button type="button" class="btn ghost" data-test>${esc(t("admin.feed.test"))}</button>
+    <button type="button" class="btn ghost" data-rm aria-label="${esc(t("sources.delete"))}">×</button>
+    <div class="feed-state">${feedStatus(f)}${f.url ? ` <a class="meta" href="${safeUrl(f.url)}" target="_blank" rel="noopener">↗</a>` : ""}</div></div>`;
+}
+
+async function reload(body) {
+  await loadSources();
+  await tabSources(body);
+}
+
+// ---------------------------------------------------------------- advanced settings
+async function tabSettings(body) {
+  const cfg = await aapi("settings");
+  const v = cfg.values; const d = cfg.defaults;
+  const num = (k, step, help) => field(t("admin.set." + k), input(k, v[k], "number", `step="${step}"`),
+    `${t("admin.set." + k + ".help")} ${t("admin.default", { v: d[k] })}`);
+  body.innerHTML = `<form class="form" id="adv">
+    ${num("refresh_minutes", 1)}${num("retention_days", 1)}
+    <h4>${esc(t("admin.set.grouping"))}</h4>
+    ${num("topic_hours", 1)}${num("cluster_threshold", 0.01)}${num("event_threshold", 0.01)}${num("min_sources", 1)}
+    <div class="actions"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      <button class="btn ghost" type="button" id="defaults">${esc(t("admin.defaults"))}</button>
+      <button class="btn ghost" type="button" id="rebuild">${esc(t("admin.rebuild"))}</button></div></form>`;
+  const form = $("#adv");
+  const save = async (values) => {
+    await aapi("settings", { method: "PUT", body: { values } });
+    toast(t("settings.saved")); tabSettings(body);
+  };
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    save(Object.fromEntries(Object.keys(v).map((k) => [k, +form[k].value])));
+  });
+  $("#defaults").addEventListener("click", () => save(d));
+  $("#rebuild").addEventListener("click", async () => {
+    const r = await aapi("rebuild", { method: "POST" });
+    toast(t("admin.rebuilt", { n: r.topics }));
+  });
+}
+
+// ---------------------------------------------------------------- independence scale
+async function tabScale(body) {
+  const cfg = await aapi("settings");
+  const s = cfg.scoring; const d = cfg.scoring_defaults;
+  const table = (key, label, keyLabel, step) => `<h4>${esc(t("admin.scale." + key))}</h4><p class="meta">${esc(t("admin.scale." + key + ".help"))}</p>
+    <div class="grid4">${Object.keys(d[key]).map((k) => field(keyLabel(k),
+      input(`${key}.${k}`, s[key][k], "number", `step="${step}"`), t("admin.default", { v: d[key][k] }))).join("")}</div>`;
+  body.innerHTML = `<form class="form wide" id="scale"><p class="meta">${esc(t("admin.scale.intro"))}</p>
+    ${table("model_base", "", (k) => t("score.reason.model_" + k), 1)}
+    ${table("owner_penalty", "", (k) => t("admin.kind." + k), 1)}
+    ${table("funding_weights", "", (k) => t("admin.share." + k), 0.05)}
+    <div class="grid4">
+      ${field(t("admin.scale.independent_bonus"), input("independent_bonus", s.independent_bonus, "number", 'step="1"'), t("admin.default", { v: d.independent_bonus }))}
+      ${field(t("admin.scale.press_aid_points_per_meur"), input("press_aid_points_per_meur", s.press_aid_points_per_meur, "number", 'step="0.1"'), t("admin.default", { v: d.press_aid_points_per_meur }))}
+      ${field(t("admin.scale.press_aid_max"), input("press_aid_max", s.press_aid_max, "number", 'step="1"'), t("admin.default", { v: d.press_aid_max }))}
+    </div>
+    <div class="actions"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
+      <button class="btn ghost" type="button" id="defaults">${esc(t("admin.defaults"))}</button></div></form>`;
+  const form = $("#scale");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const out = {};
+    for (const el of form.querySelectorAll("input[type=number]")) {
+      const [a, b] = el.name.split(".");
+      if (el.value === "") continue;
+      if (b) (out[a] ||= {})[b] = +el.value; else out[a] = +el.value;
+    }
+    await aapi("settings", { method: "PUT", body: { scoring: out } });
+    await loadSources(); toast(t("settings.saved")); tabScale(body);
+  });
+  $("#defaults").addEventListener("click", async () => {
+    await aapi("settings", { method: "PUT", body: { scoring: {} } });
+    await loadSources(); toast(t("settings.saved")); tabScale(body);
+  });
+}
+
+// ---------------------------------------------------------------- backup
+function tabBackup(body) {
+  body.innerHTML = `<div class="form">
+    <div><h4>${esc(t("admin.backup.export"))}</h4><p class="meta">${esc(t("admin.backup.export.help"))}</p>
+      <button class="btn" id="export">${esc(t("admin.backup.download"))}</button></div>
+    <div><h4>${esc(t("admin.backup.import"))}</h4><p class="meta">${esc(t("admin.backup.import.help"))}</p>
+      <input type="file" id="import" accept="application/json,.json"></div></div>`;
+  $("#export").addEventListener("click", async () => {
+    const cfg = await aapi("export");
+    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `counterpoint-config-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  $("#import").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      await aapi("import", { method: "POST", body: await file.text() });
+      state.settings = await (await fetch("api/settings")).json();
+      await loadSources(); toast(t("admin.backup.done"));
+    } catch (err) { toast(err.message); }
+  });
+}
