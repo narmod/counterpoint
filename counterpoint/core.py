@@ -49,6 +49,7 @@ DEFAULT_SETTINGS = {
     "event_threshold": clustering.EVENT_THRESHOLD,
     "min_sources": 2,            # a topic needs at least this many different outlets
     "scoring": {},               # overrides of the independence scale (see scoring.default_params)
+    "searx_url": "",             # SearXNG for investigations; empty = http://searxng:8080 (see searx.py)
     "translator": {},            # {"engine", "url", "key", "region"}, see translate.py
     "ai": {},                    # {"engine", "model", "key", "url"}, see ai.py (off by default)
     "notify": {},                # {"kind": "ntfy"|"json", "url", "base_url"}: alert notifications, see watch.py

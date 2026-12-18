@@ -6,7 +6,11 @@ Where it searches (all free, no account):
   into each country's language (Google returns up to 100 articles per query, so long periods are
   cut into several windows);
 - GDELT (gdeltproject.org), an open index of the world's online news in 65 languages (last 3 months);
-- Wikipedia, for background on the subject.
+- Wikipedia, for background on the subject;
+- SearXNG, an open-source metasearch engine run on the same machine (Bing, DuckDuckGo, Qwant, Mojeek,
+  Brave…), so the search does not depend on Google alone (see searx.py);
+- the search page of each enabled outlet, when it offers results as a feed (WordPress sites, most
+  independent outlets), which finds articles that search engines rank low.
 
 Then, without AI: duplicates removed, foreign headlines translated, articles grouped into events
 (same clustering as the front page), a timeline, the outlets and countries that covered it, the names
@@ -26,6 +30,7 @@ from urllib.parse import quote_plus, urlparse
 import httpx
 
 from . import cluster as clustering
+from . import searx
 from .abroad import COUNTRIES, _INDEX as COUNTRY_WORDS, google_edition
 from .fetcher import USER_AGENT, fetch_feed, make_client, normalise_url
 from .text import fold, proper_nouns, stem, tokens
@@ -107,6 +112,8 @@ def clean_params(p: dict, home_country: str = "FR") -> dict:
         "auto_countries": bool(p.get("auto_countries", True)),
         "gdelt": bool(p.get("gdelt", True)),
         "wikipedia": bool(p.get("wikipedia", True)),
+        "searx": bool(p.get("searx", True)),
+        "outlets": bool(p.get("outlets", True)),
         "translate": bool(p.get("translate", True)),
         "lang": (p.get("lang") or "fr")[:5],
         "name": (p.get("name") or "").strip()[:120],
@@ -316,6 +323,109 @@ class Investigation:
                 n += 1
         st.update(status="error" if errors and not n else "done", count=n, error=errors[0] if errors and not n else None)
 
+    async def search_searx(self, client: httpx.AsyncClient) -> None:
+        st = self.step("searx", "searx")
+        base = (self.engine.settings.get("searx_url") or searx.DEFAULT_URL).rstrip("/")
+        p = self.p
+        query = " ".join(x for x in (p["all"], f'"{p["exact"]}"' if p["exact"] else "",
+                                       " OR ".join(_terms(p["any"])),
+                                       " ".join("-" + t for t in _terms(p["none"]))) if x).strip()
+        st["query"] = query
+        d_from = datetime.strptime(p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        d_to = datetime.strptime(p["date_to"], "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
+        days = (datetime.now(timezone.utc) - d_from).days + 1
+        n, errors, seen = 0, [], set()
+        for category in ("news", "general"):
+            for page in (1, 2):
+                params = {"q": query, "format": "json", "categories": category, "pageno": page,
+                          "language": p["lang"], "safesearch": 0}
+                tr = searx.time_range(days)
+                if tr:
+                    params["time_range"] = tr
+                try:
+                    r = await client.get(base + "/search", params=params, timeout=25)
+                    if r.status_code != 200:
+                        errors.append(f"HTTP {r.status_code}")
+                        break
+                    results = r.json().get("results") or []
+                except (httpx.HTTPError, ValueError) as exc:
+                    errors.append("unreachable" if isinstance(exc, httpx.ConnectError) else type(exc).__name__)
+                    break
+                for it in results:
+                    url = it.get("url") or ""
+                    if not url.startswith("http") or url in seen:
+                        continue
+                    seen.add(url)
+                    published = None
+                    if it.get("publishedDate"):
+                        try:
+                            published = datetime.fromisoformat(str(it["publishedDate"]).replace("Z", "+00:00"))
+                            if published.tzinfo is None:
+                                published = published.replace(tzinfo=timezone.utc)
+                        except ValueError:
+                            published = None
+                    if published and not (d_from <= published < d_to):
+                        continue
+                    if not published and category == "general":
+                        continue   # plain web pages without a date: not news
+                    domain = _domain(url)
+                    src = self.source_for(domain)
+                    engines = it.get("engines") or [it.get("engine")]
+                    self.add({"url": url, "title": it.get("title") or "", "summary": it.get("content") or "",
+                              "image": it.get("thumbnail") or it.get("img_src") or None,
+                              "published": published.timestamp() if published else time.time(),
+                              "date_unknown": not published, "lang": (src or {}).get("lang") or p["lang"],
+                              "source_name": (src or {}).get("name") or domain, "source_id": (src or {}).get("id"),
+                              "domain": domain, "country": (src or {}).get("country") or self.home_country,
+                              "via": ", ".join(e for e in engines if e)[:80]}, "searx")
+                    n += 1
+                if len(results) < 10:
+                    break
+            if errors:
+                break
+        if errors and not n:
+            st.update(status="error", error=errors[0])
+        else:
+            st.update(status="done", count=n)
+
+    async def search_outlets(self, client: httpx.AsyncClient) -> None:
+        """Each enabled outlet's own search, when it answers as a feed (WordPress: /?s=…&feed=rss2)."""
+        st = self.step("outlets", "outlets")
+        p = self.p
+        words = " ".join(x for x in (p["exact"], p["all"]) if x).strip() or " ".join(_terms(p["any"])[:3])
+        a = datetime.strptime(p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        b = datetime.strptime(p["date_to"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
+        outlets = [s for s in self.smap.values() if s.get("enabled") and s.get("site")]
+        outlets.sort(key=lambda s: s.get("camp") != "independent")   # independents first
+        sem = asyncio.Semaphore(6)
+        counts = {"n": 0, "answered": 0}
+
+        async def one(src: dict) -> None:
+            url = src["site"].rstrip("/") + "/?s=" + quote_plus(words) + "&feed=rss2"
+            async with sem:
+                try:
+                    res = await asyncio.wait_for(fetch_feed(client, url), 15)
+                except Exception:  # a silent or slow outlet is not an error
+                    return
+            items = res.get("items") or []
+            if res.get("error") or not items:
+                return
+            counts["answered"] += 1
+            for it in items[:30]:
+                if not (a <= (it.get("published") or 0) < b):
+                    continue
+                if not matches(it["title"] + " " + (it.get("summary") or ""), p):
+                    continue
+                self.add({"url": it["url"], "title": it["title"], "summary": it.get("summary") or "",
+                          "image": it.get("image"), "published": it["published"],
+                          "lang": src.get("lang"), "source_name": src.get("name"), "source_id": src.get("id"),
+                          "domain": _domain(src.get("site")), "country": src.get("country") or self.home_country},
+                         "outlets")
+                counts["n"] += 1
+
+        await asyncio.gather(*(one(s) for s in outlets[:120]))
+        st.update(status="done", count=counts["n"], outlets=counts["answered"])
+
     async def search_gdelt(self, client: httpx.AsyncClient) -> None:
         st = self.step("gdelt", "gdelt")
         query = gdelt_query(self.p)
@@ -409,7 +519,7 @@ class Investigation:
     # -- after the search --------------------------------------------------------------
     def dedupe(self) -> None:
         by_url, by_title, out = {}, {}, []
-        order = {"local": 0, "gdelt": 1}   # keep the version with the most information
+        order = {"local": 0, "outlets": 1, "gdelt": 2}   # keep the version with the most information
         for it in sorted(self.items, key=lambda x: order.get(x["engines"][0], 2)):
             ku = normalise_url(it["url"])
             kt = (fold(it["title"])[:90], it.get("domain") or it.get("source_name"))
@@ -557,6 +667,10 @@ class Investigation:
                 jobs.append(self.search_gdelt(client))
             if p["wikipedia"]:
                 jobs.append(self.search_wikipedia(client))
+            if p["searx"]:
+                jobs.append(self.search_searx(client))
+            if p["outlets"]:
+                jobs.append(self.search_outlets(client))
             await asyncio.gather(*jobs, return_exceptions=True)
         for st in self.steps:
             if st["status"] == "running":

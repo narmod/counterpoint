@@ -695,5 +695,10 @@
   "ex.dt.cleared": "History cleared",
   "ex.sh.button": "Share as image",
   "ex.sh.footer": "{n} outlets compared",
-  "ex.sh.saved": "Image ready"
+  "ex.sh.saved": "Image ready",
+  "inv.src.searx": "Other search engines (SearXNG on your server: Bing, DuckDuckGo, Qwant, Mojeek, Brave…)",
+  "inv.src.outlets": "Direct search on each enabled outlet's website (independents first)",
+  "inv.step.searx": "Other search engines (SearXNG)",
+  "inv.step.outlets": "Outlets' websites",
+  "inv.via": "via {e}"
 }

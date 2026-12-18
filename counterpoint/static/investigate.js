@@ -78,6 +78,8 @@ function renderForm(el, p = {}) {
       <label class="check">${chk("google")} ${esc(t("inv.src.google"))}</label>
       <label class="check">${chk("gdelt")} ${esc(t("inv.src.gdelt"))}</label>
       <label class="check">${chk("wikipedia")} ${esc(t("inv.src.wikipedia"))}</label>
+      <label class="check">${chk("searx")} ${esc(t("inv.src.searx"))}</label>
+      <label class="check">${chk("outlets")} ${esc(t("inv.src.outlets"))}</label>
       <label class="check">${chk("foreign")} ${esc(t("inv.src.foreign"))}</label>
       <div class="inv-countries" id="inv-countries">${FOREIGN.map((c) =>
         `<button type="button" class="chip" data-country="${c}" aria-pressed="${countries.has(c)}">${flag(c)} ${esc(countryName(c))}</button>`).join("")}</div>
@@ -99,7 +101,7 @@ function renderForm(el, p = {}) {
     e.preventDefault();
     const body = { lang: state.lang, countries: [...form.querySelectorAll("[data-country][aria-pressed=true]")].map((b) => b.dataset.country) };
     for (const k of ["all", "exact", "any", "none", "date_from", "date_to", "name"]) body[k] = form[k].value;
-    for (const k of ["local", "google", "gdelt", "wikipedia", "foreign", "auto_countries", "translate"]) body[k] = form[k].checked;
+    for (const k of ["local", "google", "gdelt", "wikipedia", "searx", "outlets", "foreign", "auto_countries", "translate"]) body[k] = form[k].checked;
     if (!body.all.trim() && !body.exact.trim() && !body.any.trim()) return toast(t("inv.need_words"));
     try {
       const r = await api("investigations", { method: "POST", body });
@@ -268,7 +270,7 @@ function line(inv, a, { showGroup = true } = {}) {
   const ext = a.via_google && !a.local_id;
   return `<div class="inv-art">
     <div class="src">${showGroup ? `<span class="gdot ${esc(a.group)}"></span>` : ""}${a.country ? `<span title="${esc(countryName(a.country))}">${flag(a.country)}</span>` : ""}
-      <b>${esc(a.source_name)}</b>${scoreBadge(src)}${stars(src?.trust)}<span class="meta">${esc(fmtDay(a.published, { day: "numeric", month: "short", year: "numeric" }))}</span></div>
+      <b>${esc(a.source_name)}</b>${scoreBadge(src)}${stars(src?.trust)}<span class="meta">${a.date_unknown ? "" : esc(fmtDay(a.published, { day: "numeric", month: "short", year: "numeric" }))}${a.via ? ` · ${esc(t("inv.via", { e: a.via }))}` : ""}</span></div>
     <a href="${ext ? safeUrl(href) : href}" ${ext ? 'target="_blank" rel="noopener"' : ""}>${esc(title(a))}${ext ? " ↗" : ""}</a>
     ${a.title_tr ? `<div class="meta orig">${esc(a.title)}</div>` : ""}
     ${a.summary ? `<p>${esc(a.summary.length > 220 ? a.summary.slice(0, 217) + "…" : a.summary)}</p>` : ""}</div>`;

@@ -695,5 +695,10 @@
   "ex.dt.cleared": "Historique effacé",
   "ex.sh.button": "Partager en image",
   "ex.sh.footer": "{n} médias comparés",
-  "ex.sh.saved": "Image prête"
+  "ex.sh.saved": "Image prête",
+  "inv.src.searx": "Autres moteurs (SearXNG sur le NAS : Bing, DuckDuckGo, Qwant, Mojeek, Brave…)",
+  "inv.src.outlets": "Recherche directe sur le site de chaque média activé (indépendants en premier)",
+  "inv.step.searx": "Autres moteurs (SearXNG)",
+  "inv.step.outlets": "Sites des médias",
+  "inv.via": "via {e}"
 }

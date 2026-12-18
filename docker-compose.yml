@@ -17,6 +17,20 @@ services:
       # Uncomment to protect the admin page with a password:
       # - COUNTERPOINT_ADMIN_PASSWORD=choose-a-password
 
+  # Metasearch for investigations (open source, keeps no log): Bing, DuckDuckGo, Qwant, Mojeek, Brave…
+  # Counterpoint writes its settings file in /share/Container/counterpoint/searxng on first start.
+  # Not needed? Delete this block and untick "Other search engines" in Investigate.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: counterpoint-search
+    restart: unless-stopped
+    depends_on:
+      - counterpoint
+    environment:
+      - SEARXNG_SETTINGS_PATH=/etc/searxng-cp/settings.yml
+    volumes:
+      - /share/Container/counterpoint/searxng:/etc/searxng-cp:ro
+
   # Translation of the foreign press (open source, runs here: nothing leaves home).
   # The first start downloads the language models (about 2-3 GB, 10-30 minutes), then they stay in the folder.
   # Not needed? Delete this block and choose another engine (or none) in Admin > Translation.

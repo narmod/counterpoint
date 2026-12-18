@@ -15,6 +15,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from . import searx
 from . import __version__
 from .abroad import seen_from_abroad
 from .core import DEFAULT_SETTINGS, Engine
@@ -37,6 +38,7 @@ STATIC = Path(__file__).parent / "static"
 I18N = Path(__file__).parent / "i18n"
 
 engine = Engine(DATA_DIR)
+searx.ensure_settings(DATA_DIR)
 translator = Translator(engine.db, lambda: engine.settings)
 investigations = Investigations(engine, translator)
 analyst = Analyst(engine.db, lambda: engine.settings)

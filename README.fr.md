@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.13.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.14.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -32,7 +32,8 @@ les grands médias et les médias indépendants : on voit qui parle d'un sujet, 
 - **Mode lecture** : le texte complet dans l'appli quand l'article est en accès libre, sinon son début et le lien.
   Les articles étrangers sont traduits.
 - **Enquête** : un sujet cherché le plus largement possible (articles collectés, Google Actualités de plusieurs
-  pays, presse mondiale GDELT, Wikipédia), gardé comme dossier.
+  pays, presse mondiale GDELT, Wikipédia, autres moteurs via SearXNG, recherche sur le site de chaque média),
+  gardé comme dossier.
 - **Veille et sujets suivis** : alertes par mots-clés et sujets suivis sur plusieurs semaines, avec notifications.
 - **Sports** : résultats, calendrier et classements (foot, rugby, basket, F1, tennis…) et vos équipes.
 - **IA facultative** : analyse d'un sujet, synthèse d'enquête et brief du jour, avec le moteur de votre choix
@@ -128,7 +129,10 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   jamais modifié ; « Revenir à la fiche d'origine » annule une modification.
 - **Pays** : un fichier par pays dans `counterpoint/data/sources/`. Le réglage *Mon pays* définit l'onglet
   national, la presse « étrangère » des enquêtes et les médias activés par défaut.
-- **Enquête** (`#/investigate`) : recherche large sur la période choisie, doublons retirés, titres étrangers
+- **Enquête** (`#/investigate`) : recherche large sur la période choisie (articles collectés, Google Actualités,
+  GDELT, Wikipédia, autres moteurs via un service [SearXNG](https://docs.searxng.org/) libre et sans journal installé
+  à côté de Counterpoint : Bing, DuckDuckGo, Qwant, Mojeek, Brave…, et la recherche du site de chaque média activé
+  quand il répond en flux, indépendants en premier), doublons retirés, titres étrangers
   traduits, chronologie, colonnes grands médias / indépendants / étrangers, noms les plus cités, export Markdown ou CSV.
 - **Traduction** : *Admin › Traduction* : LibreTranslate (par défaut, libre, local), DeepL ou Microsoft (votre clé),
   Google Traduction (sans clé, non officiel) ou aucune. Les traductions sont gardées en base.

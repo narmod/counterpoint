@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.13.0** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.14.0** · Licence AGPL-3.0
 
 ## What it does
 
@@ -33,7 +33,8 @@ media side by side, so you can see who covers a story, with which words, and who
 - **Reader mode**: the full text inside the app when the article is freely published, otherwise its opening
   and a link. Foreign articles are translated.
 - **Investigate**: one subject searched as widely as possible (collected articles, Google News in several
-  countries, GDELT world press, Wikipedia), kept as a case file.
+  countries, GDELT world press, Wikipedia, other search engines through SearXNG, each outlet's own search),
+  kept as a case file.
 - **Alerts and followed stories**: keyword alerts and stories followed over weeks, with phone notifications.
 - **Sports**: scores, fixtures and standings for football, rugby, basketball, F1, tennis… and your teams.
 - **Optional AI**: analysis of a story, synthesis of an investigation and a daily brief, with the engine of
@@ -142,7 +143,11 @@ or international). The Sources and Admin pages can be filtered by country.
 **Investigate** (`#/investigate`) searches one subject as widely as possible, for a period you choose:
 the articles already collected, Google News (home edition and foreign editions, with the keywords
 translated into each language), [GDELT](https://www.gdeltproject.org/) (world press in 65 languages,
-last 3 months) and Wikipedia for background. Results are deduplicated, foreign headlines translated,
+last 3 months), Wikipedia for background, other search engines through a
+[SearXNG](https://docs.searxng.org/) service run next to Counterpoint (Bing, DuckDuckGo, Qwant, Mojeek, Brave…,
+open source and without logs; the `searxng` service of the compose file, whose settings Counterpoint writes in
+`searxng/settings.yml` of its data folder), and the search page of every enabled outlet that answers as a feed
+(WordPress sites, most independent outlets), independents first. Results are deduplicated, foreign headlines translated,
 grouped into events, and shown as a timeline, mainstream / independent / foreign columns, outlets,
 countries and the names most often quoted. Each investigation is kept as a case file (export to
 Markdown or CSV).
