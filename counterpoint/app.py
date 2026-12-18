@@ -44,7 +44,7 @@ watches = Watches(engine)
 stories = Stories(engine)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
 USER_SETTINGS = ("language", "country", "sports", "home", "radius_km", "excluded_words", "show_paywalled")
-ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
+ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "archive_months", "topic_hours", "cluster_threshold", "event_threshold",
                      "min_sources")
 
 
@@ -482,6 +482,29 @@ def source_stats(source_id: str):
     return st
 
 
+@app.get("/api/summary")
+def news_summary(period: str = "day", zone: str | None = None, theme: str | None = None):
+    hours = {"day": 24, "topics": float(engine.settings["topic_hours"])}.get(period, 24)
+    return engine.summary(hours=hours, zone=zone, theme=theme)
+
+
+@app.get("/api/archive")
+def archive_search(q: str = "", since: str | None = None, until: str | None = None, camp: str | None = None,
+                   source: str | None = None, theme: str | None = None, sort: str = "date", limit: int = 50,
+                   offset: int = 0):
+    """Search every headline kept (archive_months). Dates as YYYY-MM-DD."""
+    def day(s, end=False):
+        if not s:
+            return None
+        try:
+            return time.mktime(time.strptime(s, "%Y-%m-%d")) + (86400 if end else 0)
+        except ValueError:
+            raise HTTPException(400, "date") from None
+    out = engine.archive.search(q, since=day(since), until=day(until, True), camp=camp, source=source, theme=theme,
+                                sort=sort, limit=max(1, min(limit, 200)), offset=max(0, offset))
+    return {**out, "archive": engine.archive.status(), "months": engine.settings.get("archive_months", 12)}
+
+
 @app.get("/api/topics/{topic_id}")
 def topic(topic_id: int):
     t = engine.topic(topic_id)
@@ -595,7 +618,8 @@ def admin_settings():
 @app.put("/api/admin/settings", dependencies=[Depends(admin_auth)])
 def admin_put_settings(body: dict = Body(...)):
     patch = {}
-    limits = {"refresh_minutes": (5, 1440), "retention_days": (1, 90), "topic_hours": (12, 240),
+    limits = {"refresh_minutes": (5, 1440), "retention_days": (1, 90), "archive_months": (1, 120),
+              "topic_hours": (12, 240),
               "cluster_threshold": (0.05, 0.9), "event_threshold": (0.0, 0.9), "min_sources": (2, 10)}
     for k, (lo, hi) in limits.items():
         if k in (body.get("values") or {}):

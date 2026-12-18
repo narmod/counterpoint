@@ -14,6 +14,7 @@ from . import cluster as clustering
 from .classify import themes_for
 from .db import DB
 from .fetcher import fetch_many
+from .archive import Archive
 from .insight import Insight, wire_of
 from .geo import Gazetteer, distance_km
 from .ownership import Ownership
@@ -38,6 +39,7 @@ DEFAULT_SETTINGS = {
     "radius_km": 20,
     "refresh_minutes": 20,
     "retention_days": 7,
+    "archive_months": 12,      # headlines kept for search after the articles are purged (see archive.py)
     "excluded_words": [],
     "show_paywalled": True,
     # advanced (admin page)
@@ -75,6 +77,7 @@ class Engine:
         self.last_refresh = 0.0
         self.refreshing = False
         self.insight = Insight(self)
+        self.archive = Archive(self)
 
     def load_reference_data(self) -> None:
         self.geo.load()
@@ -405,6 +408,12 @@ class Engine:
             "INSERT OR IGNORE INTO articles(source_id, feed_url, guid, url, title, summary, image, author, published,"
             " fetched, lang, themes, scope, country, region, dept, commune, lat, lon)"
             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        try:
+            self.archive.add([{"source_id": r[0], "guid": r[2], "url": r[3], "title": r[4], "summary": r[5],
+                               "published": r[8], "themes": r[11], "scope": r[12], "region": r[14], "dept": r[15],
+                               "commune": r[16]} for r in rows])
+        except Exception:  # noqa: BLE001 - the archive must never block new articles
+            log.exception("archive")
         return self.db.query("SELECT COUNT(*) AS n FROM articles")[0]["n"] - before
 
     def _purge(self) -> None:
@@ -416,6 +425,10 @@ class Engine:
                         "AND id NOT IN (SELECT article_id FROM story_articles)", (limit,))
         self.db.execute("DELETE FROM article_text WHERE article_id NOT IN (SELECT id FROM articles)")
         self.db.execute("DELETE FROM title_changes WHERE article_id NOT IN (SELECT id FROM articles)")
+        try:
+            self.archive.purge(int(self.settings.get("archive_months", 12)))
+        except Exception:  # noqa: BLE001
+            log.exception("archive purge")
 
     # -- topics -----------------------------------------------------------------------
     def rebuild_topics(self) -> int:
@@ -603,6 +616,39 @@ class Engine:
             out[side] = out[side][:limit]
         out["enabled"] = {c: len(v) for c, v in enabled.items()}
         return out
+
+    def summary(self, hours: float = 24, zone=None, theme=None) -> dict:
+        """The news in brief, without AI: the main stories of the period, then theme by theme, with the most
+        representative sentence of each story (TextRank, see summarize.py) and who covered it."""
+        since = time.time() - hours * 3600
+        tops = [t for t in self.topics(zone=zone, theme=theme, limit=100000) if t["last_ts"] >= since]
+
+        def brief(t, sentences=1):
+            d = t.get("digest") or {}
+            return {"id": t["id"], "title": t["title"], "themes": t["themes"] or [], "sources": t["source_count"],
+                    "articles": t["article_count"], "mainstream": t["mainstream_count"],
+                    "independent": t["independent_count"], "last_ts": t["last_ts"],
+                    "text": [x.get("text") for x in (d.get("summary") or [])[:sentences] if x.get("text")],
+                    "facts": (d.get("shared") or {}).get("names", [])[:5] if isinstance(d.get("shared"), dict) else []}
+        main = [brief(t, 2) for t in tops[:5]]
+        shown = {t["id"] for t in main}
+        sections: dict[str, list] = {}
+        for t in tops:
+            if t["id"] in shown or not t["themes"]:
+                continue
+            lst = sections.setdefault(t["themes"][0], [])
+            if len(lst) < 4:
+                lst.append(brief(t))
+                shown.add(t["id"])
+        order = sorted(sections, key=lambda k: -sum(x["sources"] for x in sections[k]))
+        local = []
+        if not zone and (self.settings.get("home") or {}).get("lat") is not None:
+            local = [brief(t) for t in self.topics(zone="around", limit=6) if t["last_ts"] >= since][:3]
+        n = self.db.query("SELECT COUNT(*) AS n, COUNT(DISTINCT source_id) AS s FROM articles WHERE published >= ?",
+                          (since,))[0]
+        return {"hours": hours, "generated": time.time(), "main": main,
+                "sections": [{"theme": k, "topics": sections[k]} for k in order], "local": local,
+                "counts": {"articles": n["n"], "outlets": n["s"], "topics": len(tops)}}
 
     def topic(self, topic_id: int) -> dict | None:
         rows = self.db.query("SELECT * FROM topics WHERE id=?", (topic_id,))

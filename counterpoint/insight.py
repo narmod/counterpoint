@@ -172,6 +172,9 @@ class Insight:
                             (old["id"], now, old["title"], it["title"],
                              old["summary"] if s_changed else None, it["summary"] if s_changed else None))
             self.db.execute("UPDATE articles SET title=?, summary=? WHERE id=?", (it["title"], it["summary"], old["id"]))
+            archive = getattr(self.engine, "archive", None)
+            if archive:
+                archive.retitle(it["guid"], it["title"], it["summary"])
             n += 1
         return n
 

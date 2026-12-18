@@ -3,10 +3,13 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.11.1** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.12.0** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
+- **Résumé** : l'actualité du jour (ou des derniers jours) résumée sans IA, l'essentiel puis thème par thème, imprimable.
+- **Archives** : tous les titres gardés des mois (12 par défaut) après l'effacement des articles, avec recherche
+  plein texte, courbe semaine par semaine et premier média à en avoir parlé.
 - **L'Essentiel** : une une de journal avec les sujets traités par le plus de médias.
 - **Comparer** : chaque sujet s'ouvre sur deux colonnes, grands médias d'un côté, indépendants de l'autre,
   plus une colonne *« Vu du pays concerné »* avec la presse du pays dont on parle.
@@ -141,6 +144,13 @@ restent dans la base, ne sont plus jamais affichées et sont exclues des exports
   fenêtre de la note) : thèmes comparés aux autres, grands sujets ignorés, ses mots, heures de publication, titres modifiés.
   Ces indications suivent les articles partout dans l'appli (« copie de … », « repris par n médias », dépêche AFP,
   « Titre modifié », nom du média cliquable), et les filtres de zone et de thème s'appliquent aussi aux Coulisses.
+- **Résumé** (`#/summary`) : les 24 dernières heures (ou la fenêtre des sujets) : les cinq sujets à retenir avec leurs
+  deux phrases les plus représentatives et les noms cités par tous, l'actualité autour de chez vous, puis les autres
+  sujets thème par thème avec la part grands médias / indépendants. Sans IA ; si l'IA est activée, son brief s'affiche en haut.
+- **Archives** (`#/archive`) : titre, début du résumé, lien, date et thèmes de chaque article gardés `archive_months`
+  mois (12 par défaut, *Admin › Réglages avancés*, environ 1 Mo par jour), avec un index plein texte. Mots,
+  "expression exacte", -mot exclu, filtres de dates, de camp et de média, courbe par semaine. Chaque sujet a un lien
+  vers ses archives.
 - **Sports** (`#/sports`) : résultats et calendrier de la semaine, classements et fiches d'équipe des principales
   ligues, à partir des données publiques d'ESPN (sans clé). Choisissez vos équipes pour les voir en premier.
 - **IA** : *Admin › IA*, choisissez un moteur et collez une clé ; *Lister les modèles* montre ceux que votre clé

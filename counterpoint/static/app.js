@@ -125,6 +125,9 @@ function articleCard(a, { image = true } = {}) {
     ${img}
   </article>`;
 }
+// the longest words of a headline: enough to find the same story in the archives
+const archiveWords = (title) => [...new Set((title || "").match(/[\p{L}\p{N}]{5,}/gu) || [])]
+  .sort((a, b) => b.length - a.length).slice(0, 3).join(" ");
 // what "Behind the news" knows about this article: agency credit, reprint of an earlier text, changed headline
 function marks(a) {
   const out = [];
@@ -190,7 +193,8 @@ async function viewTopic(el, id) {
       <h1>${esc(tp.title)}</h1>
       <div class="meta">${esc(t("topic.sources", { n: tp.source_count }))} · ${esc(t("topic.articles", { n: tp.article_count }))} · ${ago(tp.last_ts)}</div>
       <div style="max-width:420px">${balance(tp)}</div>
-      <div id="follow" class="follow"></div></div>
+      <div id="follow" class="follow"></div>
+      <p class="meta"><a href="#/archive/${new URLSearchParams({ q: archiveWords(tp.title) }).toString()}">${esc(t("arc.topic"))} →</a></p></div>
     <div class="digest">
       <div><h4>${esc(t("topic.summary"))}</h4><ol>${sumItems}</ol><p class="note">${esc(t("topic.summary.note"))}</p></div>
       <div>
@@ -259,6 +263,7 @@ async function viewLatest(el) {
   const opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${esc(label)}</option>`;
   el.innerHTML = `<div class="feed"><h2 class="section-title">${esc(t("latest.title"))}<small>${esc(zoneLabel(state.zone))}</small></h2>
     <input class="search" type="search" placeholder="${esc(t("latest.search"))}" id="q">
+    <p class="meta"><a href="#/archive">${esc(t("arc.link"))} →</a></p>
     <div class="sortbar"><label>${esc(t("sort.label"))} <select id="sort">${opt("date", sort, t("sort.date"))}${opt("independence", sort, t("sort.independence"))}${opt("trust", sort, t("sort.trust"))}</select></label>
       <label>${esc(t("sort.min"))} <select id="minscore">${[0, 40, 50, 65, 80].map((n) => opt(n, minScore, n ? t("sort.min.n", { n }) : t("sort.min.all"))).join("")}</select></label></div>
     <div id="list"></div>
@@ -595,7 +600,7 @@ async function route() {
   const name = page || "today";
   document.querySelectorAll("#mainnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   document.body.classList.toggle("is-admin", name === "admin");
-  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind"].includes(name));
+  $("#filters").classList.toggle("hidden", !["today", "latest", "blindspots", "behind", "summary"].includes(name));
   document.body.classList.toggle("is-wide", name === "investigate");
   const el = $("#view");
   el.replaceWith(el.cloneNode(false)); // drop old listeners
@@ -613,6 +618,8 @@ async function route() {
     else if (name === "watch") await (await import("./ai.js")).viewWatch(view, hash.split("/").slice(1));
     else if (name === "behind") await (await import("./behind.js")).viewBehind(view, hash.split("/").slice(1), filterQuery);
     else if (name === "source") await (await import("./behind.js")).viewSource(view, decodeURIComponent(arg));
+    else if (name === "summary") await (await import("./digest.js")).viewSummary(view, hash.split("/").slice(1), filterQuery);
+    else if (name === "archive") await (await import("./digest.js")).viewArchive(view, hash.split("/").slice(1));
     else if (name === "blindspots") await (await import("./blindspots.js")).viewBlindspots(view, filterQuery);
     else if (name === "sports") await (await import("./sports.js")).viewSports(view, hash.split("/").slice(1));
     else if (name === "investigate") await (await import("./investigate.js")).viewInvestigate(view, hash.split("/").slice(1));

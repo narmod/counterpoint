@@ -265,7 +265,7 @@ async function tabSettings(body) {
   const num = (k, step, help) => field(t("admin.set." + k), input(k, v[k], "number", `step="${step}"`),
     `${t("admin.set." + k + ".help")} ${t("admin.default", { v: d[k] })}`);
   body.innerHTML = `<form class="form" id="adv">
-    ${num("refresh_minutes", 1)}${num("retention_days", 1)}
+    ${num("refresh_minutes", 1)}${num("retention_days", 1)}${num("archive_months", 1)}
     <h4>${esc(t("admin.set.grouping"))}</h4>
     ${num("topic_hours", 1)}${num("cluster_threshold", 0.01)}${num("event_threshold", 0.01)}${num("min_sources", 1)}
     <div class="actions"><button class="btn" type="submit">${esc(t("settings.save"))}</button>
