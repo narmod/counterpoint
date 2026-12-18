@@ -78,24 +78,29 @@ async function tabSources(body) {
       : bad ? `<span class="fstate bad">${esc(t("admin.feeds.bad", { n: bad, total: s.feeds.length }))}</span>`
       : ok ? `<span class="fstate ok">${esc(t("admin.feeds.count", { n: ok }))}</span>`
       : `<span class="fstate unk">${esc(t("admin.feeds.unread", { n: s.feeds.length }))}</span>`;
-    return `<tr data-name="${esc((s.name + " " + s.id).toLowerCase())}">
+    return `<tr data-name="${esc((s.name + " " + s.id).toLowerCase())}" data-cc="${esc(s.country || "?")}">
       <td><b>${esc(s.name)}</b>${s.custom ? ` <span class="pill">${esc(t("admin.custom"))}</span>` : ""}${s.overridden ? ` <span class="pill">${esc(t("admin.modified"))}</span>` : ""}
-        <div class="meta">${esc(t("camp." + s.camp + ".short"))} · ${esc(t("scope." + s.scope))}${s.enabled ? "" : " · " + esc(t("admin.disabled"))}</div></td>
+        <div class="meta">${s.country ? esc(countryName(s.country)) + " · " : ""}${esc(t("camp." + s.camp + ".short"))} · ${esc(t("scope." + s.scope))}${s.enabled ? "" : " · " + esc(t("admin.disabled"))}</div></td>
       <td>${flag}</td>
       <td class="num">${s.articles}</td>
       <td class="num">${s.independence?.score ?? ""}</td>
       <td><button class="btn ghost" data-edit="${esc(s.id)}">${esc(t("admin.edit"))}</button></td></tr>`;
   };
+  const ccs = [...new Set(sources.map((s) => s.country || "?"))].sort((a, b) => countryName(a).localeCompare(countryName(b), state.lang));
   body.innerHTML = `<div class="admin-bar"><input class="search" type="search" id="filter" placeholder="${esc(t("admin.search"))}">
+      <select id="fcountry"><option value="">${esc(t("sources.allcountries"))}</option>${ccs.map((c) => `<option value="${esc(c)}">${c === "?" ? "?" : esc(countryName(c))}</option>`).join("")}</select>
       <button class="btn ghost" id="check">${esc(t("admin.check"))}</button>
       <button class="btn" id="new">${esc(t("admin.new"))}</button></div>
     <table class="admin-table"><thead><tr><th>${esc(t("admin.col.source"))}</th><th>${esc(t("admin.col.feeds"))}</th>
       <th class="num">${esc(t("admin.col.articles"))}</th><th class="num">${esc(t("admin.col.score"))}</th><th></th></tr></thead>
       <tbody>${sources.map(row).join("")}</tbody></table>`;
-  $("#filter").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    body.querySelectorAll("tbody tr").forEach((tr) => (tr.hidden = q && !tr.dataset.name.includes(q)));
-  });
+  const applyFilter = () => {
+    const q = $("#filter").value.trim().toLowerCase();
+    const cc = $("#fcountry").value;
+    body.querySelectorAll("tbody tr").forEach((tr) => (tr.hidden = (q && !tr.dataset.name.includes(q)) || (cc && tr.dataset.cc !== cc)));
+  };
+  $("#filter").addEventListener("input", applyFilter);
+  $("#fcountry").addEventListener("change", applyFilter);
   $("#new").addEventListener("click", () => editSource(null, body));
   $("#check").addEventListener("click", async (e) => {
     e.target.disabled = true; e.target.textContent = t("admin.checking");

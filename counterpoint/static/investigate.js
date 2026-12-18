@@ -3,10 +3,10 @@
 import { $, api, esc, safeUrl, t, toast, ago, countryName, state, scoreBadge, renderReader } from "./app.js";
 
 const GROUPS = ["mainstream", "independent", "foreign", "other"];
-const FOREIGN = ["US", "GB", "DE", "ES", "IT", "BE", "CH", "CA", "UA", "RU", "IL", "PS", "LB", "IR", "SY", "TR",
+const ALL_COUNTRIES = ["FR", "US", "GB", "DE", "ES", "IT", "BE", "CH", "CA", "UA", "RU", "IL", "PS", "LB", "IR", "SY", "TR",
   "CN", "TW", "JP", "KR", "IN", "BR", "AR", "MX", "VE", "DZ", "MA", "TN", "SN", "CI", "ML", "EG", "SA", "PL",
   "NL", "PT", "GR", "HU", "AU", "ZA"];
-const DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT"];
+const DEFAULT_FOREIGN = ["US", "GB", "DE", "ES", "IT", "FR"];
 const cache = {};          // id -> finished investigation
 let poller = null;
 
@@ -55,7 +55,9 @@ async function loadFiles(current) {
 
 // ---------------------------------------------------------------- search form
 function renderForm(el, p = {}) {
-  const countries = new Set(p.countries?.length ? p.countries : DEFAULT_FOREIGN);
+  const home = state.settings.country || "FR";
+  const FOREIGN = ALL_COUNTRIES.filter((c) => c !== home);
+  const countries = new Set(p.countries?.length ? p.countries : DEFAULT_FOREIGN.filter((c) => c !== home).slice(0, 5));
   const chk = (name, on = true) => `<input type="checkbox" name="${name}" ${p[name] ?? on ? "checked" : ""}>`;
   el.innerHTML = `<form class="form inv-form" id="inv-form">
     <h2 class="section-title">${esc(t("inv.title"))}<small>${esc(t("inv.subtitle"))}</small></h2>

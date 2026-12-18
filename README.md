@@ -42,6 +42,13 @@ modified, and "Back to the original entry" undoes an edit.
 Set `COUNTERPOINT_ADMIN_PASSWORD` to protect it. Without it, anyone who can reach the app can open the
 admin page, which is fine on a home network but not on the internet.
 
+### Countries
+
+The catalogue has one file per country in `counterpoint/data/sources/` (`fr.yaml`, `be.yaml`, `us.yaml`…).
+Each reader chooses **their country** in the settings: it sets the "national" tab, which press counts as
+foreign in investigations, and which outlets are on by default (those of that country, in its language,
+or international). The Sources and Admin pages can be filtered by country.
+
 ### Investigation mode
 
 **Investigate** (`#/investigate`) searches one subject as widely as possible, for a period you choose:
@@ -79,7 +86,7 @@ pytest -q
 | Places | `counterpoint/geo.py` | communes from geo.api.gouv.fr (Etalab open licence) |
 | Owners | `counterpoint/ownership.py` | Le Monde diplomatique & Acrimed dataset, downloaded at runtime |
 | Score | `counterpoint/scoring.py` | transparent formula, every reason returned |
-| Catalogue | `counterpoint/data/sources.yaml` | outlets, feeds, camp, funding model |
+| Catalogue | `counterpoint/data/sources/<country>.yaml` | outlets, feeds, camp, funding model |
 | Interface | `counterpoint/static/` | plain HTML/CSS/JS, no build step, installable as an app |
 | Translations | `counterpoint/i18n/*.json` | one file per language |
 

@@ -85,9 +85,9 @@ def test_parse_feed_and_urls():
 
 
 def test_catalogue_ships_with_package():
-    from counterpoint.core import CATALOGUE
+    from counterpoint.core import load_catalogue
     import yaml
-    sources = yaml.safe_load(CATALOGUE.read_text("utf-8"))
+    sources = load_catalogue()
     assert len(sources) > 30
     assert len({s["id"] for s in sources}) == len(sources)
 

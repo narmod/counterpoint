@@ -45,6 +45,7 @@ const zoneLabel = (z) => {
   const h = state.settings.home;
   if (z === "department" && h?.dept_name) return h.dept_name;
   if (z === "region" && h?.region_name) return h.region_name;
+  if (z === "national") return countryName(state.settings.country || "FR");
   return t("zone." + z);
 };
 
@@ -295,10 +296,20 @@ async function viewSaved(el) {
     ${rows.map((a) => articleCard(a)).join("") || `<p class="empty">${esc(t("saved.empty"))}</p>`}</div>`;
 }
 
-async function viewSources(el) {
+async function viewSources(el, onlyCountry) {
   await loadSources();
+  const home = state.settings.country || "FR";
+  const byCountry = {};
+  for (const s of state.sources) byCountry[s.country || "?"] = (byCountry[s.country || "?"] || 0) + 1;
+  const codes = Object.keys(byCountry).sort((a, b) => (a === home ? -1 : b === home ? 1 : countryName(a).localeCompare(countryName(b), state.lang)));
+  const pick = onlyCountry ?? sessionStorage.getItem("cp.srcCountry") ?? home;
+  const shown = state.sources.filter((s) => pick === "all" || (s.country || "?") === pick);
   const groups = { local: [], regional: [], national: [], international: [], custom: [] };
-  for (const s of state.sources) (s.custom ? groups.custom : groups[s.scope] || groups.national).push(s);
+  for (const s of shown) (s.custom ? groups.custom : groups[s.scope] || groups.national).push(s);
+  const flag = (c) => c && c.length === 2 ? String.fromCodePoint(...[...c].map((x) => 0x1f1a5 + x.charCodeAt(0))) : "🌐";
+  const chips = `<div class="country-chips">${[["all", `🌍 ${t("sources.allcountries")}`, state.sources.length],
+    ...codes.map((c) => [c, `${flag(c)} ${c === "?" ? t("inv.unknown") : countryName(c)}`, byCountry[c]])].map(([c, label, n]) =>
+    `<button class="chip" data-country="${esc(c)}" aria-pressed="${c === pick}">${esc(label)} <span class="meta">${n}</span></button>`).join("")}</div>`;
   const row = (s) => `<div class="source">
       <label class="switch"><input type="checkbox" data-toggle="${esc(s.id)}" ${s.enabled ? "checked" : ""} aria-label="${esc(s.name)}"><span></span></label>
       <div class="name"><a href="${safeUrl(s.site)}" target="_blank" rel="noopener">${esc(s.name)}</a> ${scoreBadge(s)}</div>
@@ -316,6 +327,7 @@ async function viewSources(el) {
     <div class="add-box"><b>${esc(t("sources.add"))}</b><p class="meta">${esc(t("sources.add.help"))}</p>
       <div class="line"><input type="url" id="add-url" placeholder="${esc(t("sources.add.placeholder"))}">
       <button class="btn" id="add-find">${esc(t("sources.add.search"))}</button></div><div id="add-result"></div></div>
+    <h3 class="by-country">${esc(t("sources.bycountry"))}</h3>${chips}
     ${Object.entries(groups).filter(([, v]) => v.length).map(([k, v]) =>
       `<div class="source-group"><h3>${esc(t("sources.group." + k))}</h3>${v.map(row).join("")}</div>`).join("")}</div>`;
 
@@ -327,6 +339,8 @@ async function viewSources(el) {
     if (tg || cp) { await loadSources(); toast(t("settings.saved")); }
   });
   el.addEventListener("click", async (e) => {
+    const cc = e.target.closest("[data-country]");
+    if (cc) { sessionStorage.setItem("cp.srcCountry", cc.dataset.country); const v = el.cloneNode(false); el.replaceWith(v); return viewSources(v, cc.dataset.country); }
     const del = e.target.closest("[data-delete]");
     if (del) { await api("sources/" + del.dataset.delete, { method: "DELETE" }); viewSources(el); }
   });
@@ -355,9 +369,15 @@ async function viewSources(el) {
 async function viewSettings(el) {
   const s = state.settings;
   const langs = await api("languages");
+  const countries = (await api("countries")).map((c) => ({ ...c, name: countryName(c.code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, state.lang));
+  const home = s.country || "FR";
   el.innerHTML = `<form class="form" id="settings"><h2 class="section-title">${esc(t("settings.title"))}</h2>
     <label>${esc(t("settings.language"))}<select name="language">${langs.map((l) =>
       `<option value="${l}" ${l === state.lang ? "selected" : ""}>${esc(new Intl.DisplayNames([l], { type: "language" }).of(l))}</option>`).join("")}</select></label>
+    <label>${esc(t("settings.country"))}<select name="country">${countries.map((c) =>
+      `<option value="${c.code}" ${c.code === home ? "selected" : ""}>${esc(c.name)}${c.sources ? ` (${esc(t("settings.country.sources", { n: c.sources }))})` : ""}</option>`).join("")}</select>
+      <span class="help">${esc(t("settings.country.help"))}</span></label>
     <label>${esc(t("settings.home"))}<input type="text" name="home" autocomplete="off" value="${esc(s.home?.name || "")}" placeholder="${esc(t("settings.home.placeholder"))}">
       <div class="suggest" id="suggest" hidden></div><span class="help">${esc(t("settings.home.help"))}</span></label>
     <label>${esc(t("settings.radius"))} : <output id="rv">${s.radius_km} km</output>
@@ -369,7 +389,7 @@ async function viewSettings(el) {
       <span class="help">${esc(t("settings.excluded.help"))}</span></label>
     <div><button class="btn" type="submit">${esc(t("settings.save"))}</button></div></form>`;
   const form = $("#settings");
-  let home = s.home;
+  let homeTown = s.home;
   form.radius_km.addEventListener("input", (e) => ($("#rv").textContent = e.target.value + " km"));
   let timer;
   form.home.addEventListener("input", (e) => {
@@ -382,7 +402,7 @@ async function viewSettings(el) {
       box.onclick = (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
         const c = hits[+b.dataset.i];
-        home = { name: c.name, insee: c.insee, lat: c.lat, lon: c.lon, dept: c.dept, region: c.region };
+        homeTown = { name: c.name, insee: c.insee, lat: c.lat, lon: c.lon, dept: c.dept, region: c.region };
         form.home.value = c.name; box.hidden = true;
       };
     }, 250);
@@ -390,12 +410,13 @@ async function viewSettings(el) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     state.settings = await api("settings", { method: "PUT", body: {
-      language: form.language.value, home, radius_km: +form.radius_km.value, show_paywalled: form.show_paywalled.checked,
+      language: form.language.value, country: form.country.value, home: homeTown, radius_km: +form.radius_km.value, show_paywalled: form.show_paywalled.checked,
       excluded_words: form.excluded.value.split("\n").map((x) => x.trim()).filter(Boolean) } });
     localStorage.setItem("cp.lang", form.language.value);
     localStorage.setItem("cp.reader", form.reader.checked ? "1" : "0");
     localStorage.setItem("cp.translate", form.translate.checked ? "1" : "0");
     if (form.language.value !== state.lang) await loadLang(form.language.value);
+    await loadSources();
     renderFilters(); toast(t("settings.saved")); viewSettings(el);
   });
 }

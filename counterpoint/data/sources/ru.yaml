@@ -1,0 +1,29 @@
+# Counterpoint catalogue: Russia (media in exile). Format: see README.md in this folder.
+
+- id: meduza
+  name: Meduza (English)
+  site: https://meduza.io/en
+  country: RU
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://meduza.io/rss/en/all", theme: geopolitics}
+
+- id: novayagazeta
+  name: Novaya Gazeta Europe
+  site: https://novayagazeta.eu
+  country: RU
+  lang: ru
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://novayagazeta.eu/feed/rss", theme: geopolitics}

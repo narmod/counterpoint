@@ -1,0 +1,54 @@
+# Counterpoint catalogue: Belgique / Belgium. Format: see README.md in this folder.
+
+- id: rtbf
+  name: RTBF Info
+  site: https://www.rtbf.be/info
+  country: BE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml}
+
+- id: lesoir
+  name: Le Soir
+  site: https://www.lesoir.be
+  country: BE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:lesoir.be+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: politico
+  name: Politico Europe
+  site: https://www.politico.eu
+  country: BE
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: false
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.politico.eu/feed/}
+
+- id: apache
+  name: Apache
+  site: https://www.apache.be
+  country: BE
+  lang: nl
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:apache.be+when:3d&hl=nl&gl=NL&ceid=NL:nl"}

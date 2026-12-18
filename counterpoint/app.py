@@ -37,7 +37,7 @@ engine = Engine(DATA_DIR)
 translator = Translator(engine.db, lambda: engine.settings)
 investigations = Investigations(engine, translator)
 ADMIN_PASSWORD = os.environ.get("COUNTERPOINT_ADMIN_PASSWORD", "")
-USER_SETTINGS = ("language", "home", "radius_km", "excluded_words", "show_paywalled")
+USER_SETTINGS = ("language", "country", "home", "radius_km", "excluded_words", "show_paywalled")
 ADVANCED_SETTINGS = ("refresh_minutes", "retention_days", "topic_hours", "cluster_threshold", "event_threshold",
                      "min_sources")
 
@@ -67,6 +67,16 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Counterpoint", version=__version__, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def no_stale_interface(request, call_next):
+    """The interface files change with each version: make browsers check them (a 304 costs nothing)."""
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.startswith("/static/") or path.endswith(".webmanifest"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # -- reference --------------------------------------------------------------------------
@@ -106,7 +116,23 @@ def put_settings(patch: dict = Body(...)):
         h["dept_name"] = engine.geo.department_name(h.get("dept"))
         h["region_name"] = engine.geo.region_name(h.get("region"))
         patch["home"] = h
+    if "country" in patch:
+        c = str(patch["country"] or "").upper()
+        if len(c) != 2 or not c.isalpha():
+            raise HTTPException(400, "country: two-letter code expected")
+        patch["country"] = c
     return engine.update_settings({k: v for k, v in patch.items() if k in USER_SETTINGS})
+
+
+@app.get("/api/countries")
+def countries():
+    """Countries the app knows: those of the catalogue (with their number of outlets) and the Google News editions."""
+    from .abroad import COUNTRIES
+    counts: dict[str, int] = {}
+    for src in engine.sources():
+        if src.get("country"):
+            counts[src["country"]] = counts.get(src["country"], 0) + 1
+    return [{"code": c, "sources": counts.get(c, 0)} for c in sorted(set(counts) | set(COUNTRIES))]
 
 
 @app.get("/api/geo/search")
@@ -316,7 +342,7 @@ async def topic_abroad(topic_id: int):
     t = engine.topic(topic_id)
     if not t:
         raise HTTPException(404)
-    return await seen_from_abroad(topic_id, t["mainstream"] + t["independent"])
+    return await seen_from_abroad(topic_id, t["mainstream"] + t["independent"], engine.country)
 
 
 @app.post("/api/refresh")

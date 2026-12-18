@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Peru. Format: see README.md in this folder.
+
+- id: ojopublico
+  name: Ojo Público
+  site: https://ojo-publico.com
+  country: PE
+  lang: es
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:ojo-publico.com+when:3d&hl=es-419&gl=MX&ceid=MX:es-419"}

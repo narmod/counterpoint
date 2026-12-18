@@ -59,6 +59,16 @@ COUNTRIES = {
     "FR": ("fr", "FR", "FR:fr", "France français française Paris Macron French"),
 }
 
+def google_edition(country: str) -> tuple[str, str, str]:
+    """Google News (hl, gl, ceid) of a country; the US edition for countries Google has no edition for."""
+    hl, gl, ceid, _ = COUNTRIES.get(country) or COUNTRIES["US"]
+    return hl, gl, ceid
+
+
+def home_language(country: str) -> str:
+    return (COUNTRIES.get(country) or COUNTRIES["US"])[0].split("-")[0]
+
+
 _INDEX: dict[str, str] = {}
 for _code, (*_, _words) in COUNTRIES.items():
     for _w in _words.split():

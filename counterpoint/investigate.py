@@ -26,7 +26,7 @@ from urllib.parse import quote_plus, urlparse
 import httpx
 
 from . import cluster as clustering
-from .abroad import COUNTRIES, _INDEX as COUNTRY_WORDS
+from .abroad import COUNTRIES, _INDEX as COUNTRY_WORDS, google_edition
 from .fetcher import USER_AGENT, fetch_feed, make_client, normalise_url
 from .text import fold, proper_nouns, stem, tokens
 
@@ -205,7 +205,7 @@ class Investigation:
     def __init__(self, engine, translator, params: dict):
         self.engine = engine
         self.translator = translator
-        self.home_country = "FR"
+        self.home_country = engine.country
         self.p = params
         self.steps: list[dict] = []
         self.items: list[dict] = []
@@ -243,7 +243,7 @@ class Investigation:
 
     # -- engines ------------------------------------------------------------------
     async def search_local(self) -> None:
-        st = self.step("local", "counterpoint")
+        st = self.step("local", "local")
         a = datetime.strptime(self.p["date_from"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
         b = datetime.strptime(self.p["date_to"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
         terms = _terms(self.p["all"]) + ([self.p["exact"]] if self.p["exact"] else [])
@@ -260,7 +260,7 @@ class Investigation:
             self.add({"url": r["url"], "title": r["title"], "summary": r["summary"] or "", "image": r["image"],
                       "published": r["published"], "lang": r["lang"] or src.get("lang"),
                       "source_name": src.get("name") or "Google News", "source_id": src.get("id"),
-                      "domain": _domain(src.get("site") or r["url"]), "country": src.get("country") or "FR",
+                      "domain": _domain(src.get("site") or r["url"]), "country": src.get("country") or self.home_country,
                       "local_id": r["id"]}, "local")
             n += 1
         st.update(status="done", count=n)
@@ -286,11 +286,8 @@ class Investigation:
         return out
 
     async def search_google(self, country: str, client: httpx.AsyncClient, sem: asyncio.Semaphore) -> None:
-        if country == self.home_country:
-            hl, gl, ceid, lang = "fr", "FR", "FR:fr", "fr"
-        else:
-            hl, gl, ceid, _ = COUNTRIES[country]
-            lang = hl.split("-")[0]
+        hl, gl, ceid = google_edition(country)
+        lang = hl.split("-")[0]
         st = self.step(f"google-{country}", f"google:{country}")
         q = await self._translated_query(lang)
         st["query"] = describe(q)
@@ -338,16 +335,27 @@ class Investigation:
                 "startdatetime": d_from.strftime("%Y%m%d000000"), "enddatetime": d_to.strftime("%Y%m%d235959")}
         n, seen = 0, set()
         for i, sort in enumerate(("HybridRel", "DateDesc")):
-            if i:
-                await asyncio.sleep(GDELT_PAUSE)   # GDELT allows one request every 5 seconds
-            try:
-                r = await client.get(GDELT_URL, params={**base, "sort": sort})
-                data = r.json() if r.status_code == 200 and r.text.strip().startswith("{") else None
-            except (httpx.HTTPError, ValueError) as exc:
-                st.update(error=f"{type(exc).__name__}")
-                continue
+            data = None
+            for attempt in range(3):
+                if i or attempt:
+                    await asyncio.sleep(GDELT_PAUSE * (attempt + 1))   # GDELT allows one request every 5 seconds
+                try:
+                    r = await client.get(GDELT_URL, params={**base, "sort": sort})
+                except httpx.HTTPError as exc:
+                    st["error"] = type(exc).__name__
+                    continue
+                text = r.text.strip()
+                if r.status_code == 200 and text.startswith("{"):
+                    try:
+                        data = r.json()
+                        st.pop("error", None)
+                    except ValueError:
+                        st["error"] = "invalid answer"
+                    break
+                st["error"] = (text or f"HTTP {r.status_code}")[:160]
+                if "limit requests" not in text and r.status_code != 429:
+                    break   # a real error (bad query…): retrying will not help
             if data is None:
-                st.update(error=(r.text or f"HTTP {r.status_code}").strip()[:160])
                 continue
             for a in data.get("articles") or []:
                 url = a.get("url")
@@ -368,6 +376,7 @@ class Investigation:
                           "domain": domain, "country": (src or {}).get("country") or country,
                           "country_name": a.get("sourcecountry")}, "gdelt")
                 n += 1
+            st["count"] = n
         st.update(status="done" if n or not st.get("error") else "error", count=n)
 
     async def search_wikipedia(self, client: httpx.AsyncClient) -> None:
@@ -581,7 +590,7 @@ class Investigations:
             id INTEGER PRIMARY KEY, created REAL, name TEXT, params TEXT, result TEXT, status TEXT)""")
 
     def start(self, params: dict) -> int:
-        p = clean_params(params)
+        p = clean_params(params, self.engine.country)
         name = p["name"] or describe(p)
         cur = self.engine.db.execute("INSERT INTO investigations(created, name, params, status) VALUES(?,?,?,?)",
                                      (time.time(), name, json.dumps(p, ensure_ascii=False), "running"))

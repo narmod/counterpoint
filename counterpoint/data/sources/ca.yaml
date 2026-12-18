@@ -1,0 +1,14 @@
+# Counterpoint catalogue: Canada. Format: see README.md in this folder.
+
+- id: radiocanada
+  name: Radio-Canada
+  site: https://ici.radio-canada.ca/info
+  country: CA
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://ici.radio-canada.ca/rss/4159}

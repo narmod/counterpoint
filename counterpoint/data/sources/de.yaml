@@ -1,0 +1,56 @@
+# Counterpoint catalogue: Germany. Format: see README.md in this folder.
+
+- id: dw
+  name: DW (français)
+  site: https://www.dw.com/fr
+  country: DE
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:dw.com/fr+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: correctiv
+  name: CORRECTIV
+  site: https://correctiv.org
+  country: DE
+  lang: de
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://correctiv.org/feed/"}
+
+- id: netzpolitik
+  name: netzpolitik.org
+  site: https://netzpolitik.org
+  country: DE
+  lang: de
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://netzpolitik.org/feed/", theme: tech}
+
+- id: taz
+  name: taz
+  site: https://taz.de
+  country: DE
+  lang: de
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://taz.de/!p4608;rss/"}

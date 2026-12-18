@@ -1,0 +1,156 @@
+# Counterpoint catalogue: United States. Format: see README.md in this folder.
+
+- id: nyt
+  name: The New York Times
+  site: https://www.nytimes.com
+  country: US
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: full
+  default: false
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml}
+
+- id: intercept
+  name: The Intercept
+  site: https://theintercept.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://theintercept.com/feed/?rss"}
+
+- id: rstatecraft
+  name: Responsible Statecraft
+  site: https://responsiblestatecraft.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://responsiblestatecraft.org/feed/, theme: geopolitics}
+
+- id: democracynow
+  name: Democracy Now!
+  site: https://www.democracynow.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: https://www.democracynow.org/democracynow.rss}
+
+- id: propublica
+  name: ProPublica
+  site: https://www.propublica.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.propublica.org/feeds/propublica/main"}
+
+- id: motherjones
+  name: Mother Jones
+  site: https://www.motherjones.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.motherjones.com/feed/", theme: politics}
+
+- id: reason
+  name: Reason
+  site: https://reason.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  notes: 'Libertarian magazine.'
+  feeds:
+    - {url: "https://reason.com/feed/", theme: politics}
+
+- id: amconservative
+  name: The American Conservative
+  site: https://www.theamericanconservative.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  notes: 'Conservative, non-interventionist magazine.'
+  feeds:
+    - {url: "https://www.theamericanconservative.com/feed/", theme: politics}
+
+- id: consortiumnews
+  name: Consortium News
+  site: https://consortiumnews.com
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  notes: 'Independent investigative site; also publishes contested commentary on foreign policy.'
+  feeds:
+    - {url: "https://consortiumnews.com/feed/", theme: geopolitics}
+
+- id: truthout
+  name: Truthout
+  site: https://truthout.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://truthout.org/feed/", theme: politics}
+
+- id: commondreams
+  name: Common Dreams
+  site: https://www.commondreams.org
+  country: US
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.commondreams.org/feeds/feed.rss", theme: politics}

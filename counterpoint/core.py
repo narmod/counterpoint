@@ -18,12 +18,21 @@ from .geo import Gazetteer, distance_km
 from .ownership import Ownership
 from .scoring import merge_params, score_source
 from .summarize import digest
+from .abroad import google_edition, home_language
 
 log = logging.getLogger(__name__)
-CATALOGUE = Path(__file__).parent / "data" / "sources.yaml"
+CATALOGUE_DIR = Path(__file__).parent / "data" / "sources"   # one file per country: fr.yaml, be.yaml…
+
+
+def load_catalogue(folder: Path = CATALOGUE_DIR) -> list[dict]:
+    out = []
+    for f in sorted(folder.glob("*.yaml")):
+        out += yaml.safe_load(f.read_text("utf-8")) or []
+    return out
 
 DEFAULT_SETTINGS = {
     "language": "en",
+    "country": "FR",           # the reader's country: "national" news, foreign press and default sources follow it
     "home": None,              # {"name", "insee", "lat", "lon", "dept", "region"}
     "radius_km": 20,
     "refresh_minutes": 20,
@@ -58,7 +67,7 @@ class Engine:
         self.db.on_put = lambda key: self.invalidate()
         self.geo = Gazetteer(data_dir / "cache")
         self.ownership = Ownership(data_dir / "cache")
-        self.catalogue = yaml.safe_load(CATALOGUE.read_text("utf-8"))
+        self.catalogue = load_catalogue()
         self.last_refresh = 0.0
         self.refreshing = False
 
@@ -98,6 +107,8 @@ class Engine:
         custom = self.db.get("custom_sources") or []
         overrides = self.db.get("source_overrides") or {}
         params = self.scoring_params
+        home = self.settings.get("country") or "FR"
+        home_lang = home_language(home)
         out = []
         for src in self.catalogue + custom:
             s = dict(src)
@@ -105,7 +116,7 @@ class Engine:
                 s.update(overrides[s["id"]])
                 s["overridden"] = True
             p = prefs.get(s["id"], {})
-            s["enabled"] = p.get("enabled", s.get("default", False))
+            s["enabled"] = p.get("enabled", s.get("default", False) and self._near_home(s, home, home_lang))
             s["camp"] = p.get("camp", s.get("camp", "independent"))
             s["custom"] = src in custom
             owners = self.ownership.owners(s["ownership_name"]) if s.get("ownership_name") else None
@@ -113,6 +124,16 @@ class Engine:
             s["independence"] = score_source(s, owners, params)
             out.append(s)
         return out
+
+    @staticmethod
+    def _near_home(s: dict, home: str, home_lang: str) -> bool:
+        """Sources on by default: those of the reader's country, in the reader's language, or international."""
+        return (not s.get("country") or s["country"] == home or s.get("lang") == home_lang
+                or s.get("scope") == "international")
+
+    @property
+    def country(self) -> str:
+        return self.settings.get("country") or "FR"
 
     def source_map(self) -> dict[str, dict]:
         return {s["id"]: s for s in self.sources()}
@@ -130,7 +151,7 @@ class Engine:
         while sid in ids:
             sid, n = f"{slug(name)}-{n}", n + 1
         home = self.settings.get("home") or {}
-        src = {"id": sid, "name": name, "site": site, "country": "FR" if lang == "fr" else None, "lang": lang,
+        src = {"id": sid, "name": name, "site": site, "country": self.country, "lang": lang,
                "camp": camp, "scope": scope, "paywall": "unknown", "default": True,
                "region": home.get("region") if scope in ("local", "regional") else None,
                "dept": home.get("dept") if scope == "local" else None,
@@ -280,7 +301,8 @@ class Engine:
         if not home:
             return []
         q = f'"{home["name"]}"'
-        url = "https://news.google.com/rss/search?q=" + q.replace(" ", "+") + "&hl=fr&gl=FR&ceid=FR:fr"
+        hl, gl, ceid = google_edition(self.country)
+        url = "https://news.google.com/rss/search?q=" + q.replace(" ", "+") + f"&hl={hl}&gl={gl}&ceid={ceid}"
         return [{"url": url, "source_id": "googlenews-local", "scope": "local"}]
 
     # -- refresh ----------------------------------------------------------------------
@@ -308,7 +330,8 @@ class Engine:
     def _ingest(self, results: list[dict], feeds: list[dict], sources: list[dict], state: dict) -> dict:
         smap = {s["id"]: s for s in sources}
         smap["googlenews-local"] = {"id": "googlenews-local", "name": "Google News", "scope": "local",
-                                    "country": "FR", "lang": "fr", "camp": "mainstream"}
+                                    "country": self.country, "lang": home_language(self.country),
+                                    "camp": "mainstream"}
         new, errors = 0, 0
         now = time.time()
         for res in results:
@@ -412,7 +435,7 @@ class Engine:
         if zone == "region" and home.get("region"):
             return "region = ?", [home["region"]]
         if zone == "national":
-            return "scope IN ('national', 'regional', 'local') AND (country = ? OR country IS NULL)", ["FR"]
+            return "scope IN ('national', 'regional', 'local') AND (country = ? OR country IS NULL)", [self.country]
         if zone == "international":
             return "scope = 'international'", []
         if zone == "around":

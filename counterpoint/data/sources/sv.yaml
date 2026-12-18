@@ -1,0 +1,15 @@
+# Counterpoint catalogue: El Salvador. Format: see README.md in this folder.
+
+- id: elfaro
+  name: El Faro
+  site: https://elfaro.net
+  country: SV
+  lang: es
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:elfaro.net+when:3d&hl=es-419&gl=MX&ceid=MX:es-419"}

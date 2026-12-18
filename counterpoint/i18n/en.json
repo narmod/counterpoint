@@ -363,5 +363,10 @@
   "admin.tr.test": "Test",
   "admin.tr.ok": "OK in {s} s: \"{sample}\"",
   "admin.tr.saved": "Translation saved",
-  "admin.tr.last_error": "Last error:"
+  "admin.tr.last_error": "Last error:",
+  "settings.country": "My country",
+  "settings.country.sources": "{n} outlets",
+  "settings.country.help": "Used for the national tab, the foreign press in investigations and the outlets turned on by default.",
+  "sources.bycountry": "Outlets by country",
+  "sources.allcountries": "All countries"
 }

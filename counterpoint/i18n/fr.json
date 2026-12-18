@@ -363,5 +363,10 @@
   "admin.tr.test": "Tester",
   "admin.tr.ok": "OK en {s} s : « {sample} »",
   "admin.tr.saved": "Traduction enregistrée",
-  "admin.tr.last_error": "Dernière erreur :"
+  "admin.tr.last_error": "Dernière erreur :",
+  "settings.country": "Mon pays",
+  "settings.country.sources": "{n} médias",
+  "settings.country.help": "Sert pour l'onglet national, la presse étrangère des enquêtes et les médias activés par défaut.",
+  "sources.bycountry": "Médias par pays",
+  "sources.allcountries": "Tous les pays"
 }

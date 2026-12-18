@@ -1,0 +1,55 @@
+# Counterpoint catalogue: Suisse / Switzerland. Format: see README.md in this folder.
+
+- id: letemps
+  name: Le Temps
+  site: https://www.letemps.ch
+  country: CH
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: partial
+  default: true
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.letemps.ch/articles.rss}
+
+- id: swissinfo
+  name: Swissinfo
+  site: https://www.swissinfo.ch/fre
+  country: CH
+  lang: fr
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: public_service}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:swissinfo.ch/fre+when:3d&hl=fr&gl=FR&ceid=FR:fr"}
+
+- id: lecourrier
+  name: Le Courrier (Genève)
+  site: https://lecourrier.ch
+  country: CH
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: partial
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: https://lecourrier.ch/feed/}
+
+- id: republik
+  name: Republik
+  site: https://www.republik.ch
+  country: CH
+  lang: de
+  camp: independent
+  scope: international
+  paywall: full
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://www.republik.ch/feed.xml"}

@@ -1,0 +1,29 @@
+# Counterpoint catalogue: Netherlands. Format: see README.md in this folder.
+
+- id: bellingcat
+  name: Bellingcat
+  site: https://www.bellingcat.com
+  country: NL
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.bellingcat.com/feed/", theme: geopolitics}
+
+- id: occrp
+  name: OCCRP
+  site: https://www.occrp.org
+  country: NL
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.occrp.org/en/feed", theme: crime}

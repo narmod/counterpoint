@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Brazil. Format: see README.md in this folder.
+
+- id: agenciapublica
+  name: Agência Pública
+  site: https://apublica.org
+  country: BR
+  lang: pt
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://apublica.org/feed/"}

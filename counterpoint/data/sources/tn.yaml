@@ -1,0 +1,29 @@
+# Counterpoint catalogue: Tunisie / Tunisia. Format: see README.md in this folder.
+
+- id: inkyfada
+  name: Inkyfada
+  site: https://inkyfada.com/fr
+  country: TN
+  lang: fr
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://inkyfada.com/fr/feed/"}
+
+- id: nawaat
+  name: Nawaat
+  site: https://nawaat.org
+  country: TN
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://nawaat.org/feed/"}

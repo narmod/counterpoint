@@ -1,0 +1,112 @@
+# Counterpoint catalogue: United Kingdom. Format: see README.md in this folder.
+
+- id: bbc
+  name: BBC News
+  site: https://www.bbc.com/news
+  country: GB
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: true
+  funding: {model: public_service}
+  feeds:
+    - {url: https://feeds.bbci.co.uk/news/world/rss.xml}
+
+- id: guardian
+  name: The Guardian
+  site: https://www.theguardian.com
+  country: GB
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: mixed}
+  feeds:
+    - {url: https://www.theguardian.com/world/rss}
+
+- id: mee
+  name: Middle East Eye
+  site: https://www.middleeasteye.net
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: unknown}
+  feeds:
+    - {url: https://www.middleeasteye.net/rss}
+
+- id: desmog
+  name: DeSmog
+  site: https://www.desmog.com
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.desmog.com/feed/", theme: environment}
+
+- id: unherd
+  name: UnHerd
+  site: https://unherd.com
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: partial
+  default: false
+  ownership: {independent: true}
+  funding: {model: mixed}
+  notes: 'Heterodox opinion and reporting.'
+  feeds:
+    - {url: "https://unherd.com/feed/", theme: politics}
+
+- id: opendemocracy
+  name: openDemocracy
+  site: https://www.opendemocracy.net
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.opendemocracy.net/rss/", theme: politics}
+
+- id: bylinetimes
+  name: Byline Times
+  site: https://bylinetimes.com
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://bylinetimes.com/feed/", theme: politics}
+
+- id: declassifieduk
+  name: Declassified UK
+  site: https://www.declassifieduk.org
+  country: GB
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://www.declassifieduk.org/feed/", theme: geopolitics}

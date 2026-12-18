@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Israel. Format: see README.md in this folder.
+
+- id: 972mag
+  name: '+972 Magazine'
+  site: https://www.972mag.com
+  country: IL
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: donation_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:972mag.com+when:3d&hl=en-US&gl=US&ceid=US:en", theme: geopolitics}

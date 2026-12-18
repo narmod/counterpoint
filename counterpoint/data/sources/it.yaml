@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Italy. Format: see README.md in this folder.
+
+- id: ilfatto
+  name: Il Fatto Quotidiano
+  site: https://www.ilfattoquotidiano.it
+  country: IT
+  lang: it
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: mixed}
+  feeds:
+    - {url: "https://www.ilfattoquotidiano.it/feed/"}

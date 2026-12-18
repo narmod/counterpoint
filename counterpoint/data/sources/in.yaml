@@ -1,0 +1,15 @@
+# Counterpoint catalogue: India. Format: see README.md in this folder.
+
+- id: thewire
+  name: The Wire (India)
+  site: https://thewire.in
+  country: IN
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://news.google.com/rss/search?q=site:thewire.in+when:3d&hl=en-IN&gl=IN&ceid=IN:en"}

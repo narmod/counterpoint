@@ -1,0 +1,16 @@
+# Counterpoint catalogue: Qatar. Format: see README.md in this folder.
+
+- id: aljazeera
+  name: Al Jazeera
+  site: https://www.aljazeera.com
+  country: QA
+  lang: en
+  camp: mainstream
+  scope: international
+  paywall: none
+  default: false
+  funding: {model: public_service}
+  feeds:
+    - {url: https://www.aljazeera.com/xml/rss/all.xml}
+
+# --- Themes ---------------------------------------------------------------------------

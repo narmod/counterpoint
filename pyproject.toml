@@ -1,6 +1,6 @@
 [project]
 name = "counterpoint"
-version = "0.4.0"
+version = "0.5.0"
 description = "Every side of the story: mainstream and independent news side by side, with a financial independence score."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -28,4 +28,4 @@ build-backend = "setuptools.build_meta"
 include = ["counterpoint*"]
 
 [tool.setuptools.package-data]
-counterpoint = ["data/*.yaml", "i18n/*.json", "static/*"]
+counterpoint = ["data/*.yaml", "data/sources/*", "i18n/*.json", "static/*"]

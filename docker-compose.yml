@@ -32,4 +32,3 @@ services:
       - LT_DISABLE_WEB_UI=true
     volumes:
       - /share/Container/counterpoint/libretranslate:/home/libretranslate/.local
-    mem_limit: 3g

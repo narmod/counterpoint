@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Egypt. Format: see README.md in this folder.
+
+- id: madamasr
+  name: Mada Masr
+  site: https://www.madamasr.com/en
+  country: EG
+  lang: ar
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://www.madamasr.com/feed", theme: geopolitics}

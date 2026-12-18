@@ -1,0 +1,15 @@
+# Counterpoint catalogue: Ukraine. Format: see README.md in this folder.
+
+- id: kyivindependent
+  name: The Kyiv Independent
+  site: https://kyivindependent.com
+  country: UA
+  lang: en
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://kyivindependent.com/news-archive/rss/", theme: geopolitics}

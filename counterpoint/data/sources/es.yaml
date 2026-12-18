@@ -1,0 +1,29 @@
+# Counterpoint catalogue: Spain. Format: see README.md in this folder.
+
+- id: elsalto
+  name: El Salto
+  site: https://www.elsaltodiario.com
+  country: ES
+  lang: es
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: reader_funded}
+  feeds:
+    - {url: "https://www.elsaltodiario.com/general/feed"}
+
+- id: eldiario
+  name: elDiario.es
+  site: https://www.eldiario.es
+  country: ES
+  lang: es
+  camp: independent
+  scope: international
+  paywall: none
+  default: false
+  ownership: {independent: true}
+  funding: {model: mixed}
+  feeds:
+    - {url: "https://www.eldiario.es/rss/"}

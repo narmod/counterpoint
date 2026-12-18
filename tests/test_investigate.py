@@ -153,3 +153,18 @@ def test_translator_settings_and_cache(monkeypatch):
     assert asyncio.run(tr.translate(["bonjour"], "fr", "fr")) == [None]                          # same language
     appmod.engine.update_settings({"translator": {"engine": "none"}})
     assert json.dumps(client.get("/api/status").json()["translator"]) == '"none"'
+
+
+def test_home_country_setting():
+    from fastapi.testclient import TestClient
+    client = TestClient(appmod.app)
+    assert client.put("/api/settings", json={"country": "France"}).status_code == 400
+    try:
+        assert client.put("/api/settings", json={"country": "be"}).json()["country"] == "BE"
+        on = {s["id"] for s in client.get("/api/sources").json() if s["enabled"]}
+        assert "lemonde" in on and "propublica" not in on   # French-language outlet on, US outlet off
+        assert appmod.engine._zone_filter("national")[1] == ["BE"]
+        codes = {c["code"]: c["sources"] for c in client.get("/api/countries").json()}
+        assert codes["FR"] > 50 and codes["TN"] == 2
+    finally:
+        client.put("/api/settings", json={"country": "FR"})
