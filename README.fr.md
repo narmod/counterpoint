@@ -3,7 +3,7 @@
 **Toutes les facettes de l'info.** Counterpoint est un lecteur d'actualités à héberger chez soi. Il met côte à côte
 les grands médias et les médias indépendants : on voit qui parle d'un sujet, avec quels mots, et qui se tait.
 
-*[English version](README.md)* · Version actuelle : **0.20.0** · Licence AGPL-3.0
+*[English version](README.md)* · Version actuelle : **0.20.1** · Licence AGPL-3.0
 
 ## Ce que fait l'application
 
@@ -247,6 +247,7 @@ Media Pluralism Monitor (UE), Media Ownership Monitor de RSF (une vingtaine de p
 - GDELT : une seule file pour toute l'appli, une requête toutes les 6,5 s (plus après un refus, 4 essais),
   période découpée en tranches de 15 jours (6 au plus) et réponses gardées 6 h en mémoire.
 - Enquêtes : une recherche identique lancée il y a moins de 6 h est réutilisée, avec un bouton « Relancer quand même ».
+- Regroupement en sujets : un index des mots limite les comparaisons aux sujets qui partagent des mots. Quelques secondes pour 2 000 articles, au lieu de plus d'une heure avant la 0.20.1.
 
 Les notes marquées ≈ sont des estimations en attendant des chiffres publiés. Une erreur ? Ouvrez un ticket avec un lien vers la source.
 

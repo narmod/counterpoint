@@ -2,7 +2,7 @@
 
 Method: TF-IDF vectors (title counted twice, proper nouns boosted) compared with
 cosine similarity, then a single-pass clustering on a sliding 48 h window.
-No external service, a few milliseconds for a thousand articles.
+No external service. An inverted index limits comparisons to topics that share words.
 """
 from __future__ import annotations
 
@@ -29,6 +29,39 @@ class Topic:
     sources: set[str] = field(default_factory=set)
     first_ts: float = 0.0
     last_ts: float = 0.0
+    # Norms of centroid and words, computed once and reset when the topic grows.
+    _cn: float = 0.0
+    _wn: float = 0.0
+
+    def cnorm(self) -> float:
+        if not self._cn:
+            self._cn = _norm(self.centroid)
+        return self._cn
+
+    def wnorm(self) -> float:
+        if not self._wn:
+            self._wn = _norm(self.words)
+        return self._wn
+
+    def absorb(self, centroid: Counter, words: Counter, sources: set[str], ids: list[int],
+               first_ts: float, last_ts: float) -> None:
+        self.article_ids += ids
+        self.centroid.update(centroid)
+        self.words.update(words)
+        self.sources |= sources
+        self.first_ts = min(self.first_ts, first_ts)
+        self.last_ts = max(self.last_ts, last_ts)
+        self._cn = self._wn = 0.0
+
+
+def _norm(v: Counter) -> float:
+    return math.sqrt(sum(x * x for x in v.values())) or 1.0
+
+
+def _dot(a: Counter, b: Counter) -> float:
+    if len(a) > len(b):
+        a, b = b, a
+    return sum(v * b.get(t, 0.0) for t, v in a.items())
 
 
 def _normalise(tf: Counter, idf: dict[str, float]) -> Counter:
@@ -52,12 +85,7 @@ def _vectors(article: dict, idf: dict[str, float], frequent: set[str]) -> tuple[
 
 
 def _cosine(a: Counter, b: Counter) -> float:
-    if len(a) > len(b):
-        a, b = b, a
-    dot = sum(v * b.get(t, 0.0) for t, v in a.items())
-    na = math.sqrt(sum(v * v for v in a.values())) or 1.0
-    nb = math.sqrt(sum(v * v for v in b.values())) or 1.0
-    return dot / (na * nb)
+    return _dot(a, b) / (_norm(a) * _norm(b))
 
 
 def _doc_freq(articles: list[dict]) -> Counter:
@@ -91,58 +119,97 @@ def cluster(articles: list[dict], threshold: float = THRESHOLD,
     idf = build_idf(articles, df)
     frequent = frequent_names(articles, df)
     topics: list[Topic] = []
+    # Inverted index: word -> topics that use it. A topic sharing no word with the article has an
+    # event similarity of 0, so only these candidates need a comparison (the slow part before 0.20.1
+    # was comparing every article with every topic).
+    index: dict[str, list[int]] = {}
+    use_index = event_threshold > 0
     for art in sorted(articles, key=lambda a: a["published"]):
         vec, words = _vectors(art, idf, frequent)
         if not vec:
             continue
+        if use_index:
+            # Accumulate the event dot products of all candidate topics in one sweep of the index.
+            acc: dict[int, float] = {}
+            for term, v in words.items():
+                for j in index.get(term, ()):
+                    acc[j] = acc.get(j, 0.0) + v * topics[j].words[term]
+            cand = acc.items()
+        else:
+            cand = ((j, _dot(words, t.words)) for j, t in enumerate(topics))
         best, best_sim = None, 0.0
-        for t in topics:
+        for j, wdot in cand:
+            t = topics[j]
             if art["published"] - t.last_ts > WINDOW_HOURS * 3600:
                 continue
-            if _cosine(words, t.words) < event_threshold:
+            if wdot / t.wnorm() < event_threshold:   # article vectors have norm 1
                 continue
-            sim = _cosine(vec, t.centroid)
+            sim = _dot(vec, t.centroid) / t.cnorm()
             if sim > best_sim:
-                best, best_sim = t, sim
+                best, best_sim = j, sim
         if best is not None and best_sim >= threshold:
-            best.article_ids.append(art["id"])
-            best.centroid.update(vec)
-            best.words.update(words)
-            best.sources.add(art["source_id"])
-            best.last_ts = max(best.last_ts, art["published"])
+            t = topics[best]
+            new_terms = [w for w in words if w not in t.words]
+            t.absorb(vec, words, {art["source_id"]}, [art["id"]], art["published"], art["published"])
+            for w in new_terms:
+                index.setdefault(w, []).append(best)
         else:
             topics.append(Topic([art["id"]], Counter(vec), Counter(words), {art["source_id"]},
                                 art["published"], art["published"]))
+            for w in words:
+                index.setdefault(w, []).append(len(topics) - 1)
     return _merge(topics, threshold, event_threshold)
 
 
 def _merge(topics: list[Topic], threshold: float, event_threshold: float) -> list[Topic]:
-    """Second pass: a single pass depends on arrival order, so merge topics that ended up close."""
-    changed = True
-    while changed:
-        changed = False
+    """Second pass: a single pass depends on arrival order, so merge topics that ended up close.
+
+    Each round goes once through the topics, smallest first, and merges each one into its closest
+    larger topic. Rounds repeat until nothing moves (usually two or three), instead of starting
+    over after every single merge."""
+    while True:
         topics.sort(key=lambda t: len(t.article_ids))
+        index: dict[str, set[int]] = {}
+        if event_threshold > 0:
+            for j, t in enumerate(topics):
+                for w in t.words:
+                    index.setdefault(w, set()).add(j)
+        alive = [True] * len(topics)
+        merged = False
         for i, small in enumerate(topics):
+            if event_threshold > 0:
+                acc: dict[int, float] = {}
+                for w, v in small.words.items():
+                    for j in index.get(w, ()):
+                        if j > i:
+                            acc[j] = acc.get(j, 0.0) + v * topics[j].words[w]
+                cand = acc.items()
+            else:
+                cand = ((j, _dot(small.words, topics[j].words)) for j in range(i + 1, len(topics)))
             best, best_sim = None, 0.0
-            for big in topics[i + 1:]:
+            for j, wdot in cand:
+                if not alive[j]:
+                    continue
+                big = topics[j]
                 if abs(big.first_ts - small.first_ts) > WINDOW_HOURS * 3600:
                     continue
-                if _cosine(small.words, big.words) < event_threshold:
+                if wdot / (small.wnorm() * big.wnorm()) < event_threshold:
                     continue
-                sim = _cosine(small.centroid, big.centroid)
-                if sim > best_sim:
-                    best, best_sim = big, sim
+                sim = _dot(small.centroid, big.centroid) / (small.cnorm() * big.cnorm())
+                if sim > best_sim or (sim == best_sim and best is not None and j < best):
+                    best, best_sim = j, sim
             if best is not None and best_sim >= threshold:
-                best.article_ids += small.article_ids
-                best.centroid.update(small.centroid)
-                best.words.update(small.words)
-                best.sources |= small.sources
-                best.first_ts = min(best.first_ts, small.first_ts)
-                best.last_ts = max(best.last_ts, small.last_ts)
-                topics.pop(i)
-                changed = True
-                break
-    return topics
+                big = topics[best]
+                big.absorb(small.centroid, small.words, small.sources, small.article_ids,
+                           small.first_ts, small.last_ts)
+                if event_threshold > 0:
+                    for w in small.words:
+                        index.setdefault(w, set()).add(best)
+                alive[i] = False
+                merged = True
+        topics = [t for k, t in enumerate(topics) if alive[k]]
+        if not merged:
+            return topics
 
 
 def top_terms(topic: Topic, n: int = 6) -> list[str]:
