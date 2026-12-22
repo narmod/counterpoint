@@ -123,7 +123,7 @@ class Engine:
     def sources(self) -> list[dict]:
         # computing owners and scores for ~100 outlets is not free: keep the result until something changes
         cached = getattr(self, "_sources_cache", None)
-        if cached and time.time() - cached[0] < 60:
+        if cached and time.time() - cached[0] < 3600:   # invalidate() clears it on every change
             out = cached[1]
         else:
             out = self._build_sources()
@@ -546,7 +546,9 @@ class Engine:
         return "1=1", []
 
     def articles(self, zone=None, theme=None, source=None, camp=None, q=None, topic=None,
-                 limit=60, offset=0, sort="date", min_score=0, min_trust=0) -> list[dict]:
+                 limit=60, offset=0, sort="date", min_score=0, min_trust=0, bare=False) -> list[dict]:
+        """bare=True: filtered rows without the card details (marks, wire, favourites), for callers that only
+        need ids. Otherwise only the returned page is enriched, not every matching row."""
         where, params = self._zone_filter(zone)
         sql = f"SELECT * FROM articles WHERE {where}"
         enabled = [s["id"] for s in self.sources() if s["enabled"]] + ["googlenews-local"]
@@ -566,7 +568,7 @@ class Engine:
             params += [f"%{q}%", f"%{q}%"]
         sql += " ORDER BY published DESC"
         rows = self.db.query(sql, params)
-        rows = self._post_filter(rows, zone, camp)
+        rows = self._filter(rows, zone, camp)
         if min_score:
             rows = [r for r in rows if (r.get("score") or 0) >= min_score]
         if min_trust:
@@ -575,20 +577,19 @@ class Engine:
             rows.sort(key=lambda r: (-(r.get("score") or 0), -r["published"]))
         elif sort == "trust":         # the reader's stars first (unrated outlets last), then newest
             rows.sort(key=lambda r: (-(r.get("trust") or 0), -r["published"]))
-        return rows[offset: offset + limit]
+        page = rows[offset: offset + limit]
+        return page if bare else self._enrich(page)
 
     def _post_filter(self, rows: list[dict], zone: str | None, camp: str | None) -> list[dict]:
+        """Filter, then add the card details."""
+        return self._enrich(self._filter(rows, zone, camp))
+
+    def _filter(self, rows: list[dict], zone: str | None, camp: str | None) -> list[dict]:
+        """Reader filters (camp, excluded words, paywall, distance) and the cheap fields they need."""
         s = self.settings
         home = s.get("home") or {}
         smap = self.source_map()
         excluded = [w.lower() for w in s.get("excluded_words") or [] if w]
-        favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites WHERE owner=?", (users.uid(),))}
-        try:
-            copies, changed_ids = self.insight.marks()
-        except Exception:  # noqa: BLE001 - the marks are a bonus, never block a list
-            log.exception("article marks")
-            copies, changed_ids = {}, set()
-        removed_ids = self.removed.ids()
         out = []
         for r in rows:
             src = smap.get(r["source_id"], {"camp": "mainstream", "name": "Google News"})
@@ -602,12 +603,28 @@ class Engine:
                 r["distance_km"] = round(distance_km(home["lat"], home["lon"], r["lat"], r["lon"]), 1)
             if zone == "around" and r.get("distance_km", 1e9) > s["radius_km"]:
                 continue
-            r["themes"] = json.loads(r["themes"] or "[]")
             r["camp"] = src.get("camp")
             r["source_name"] = src.get("name")
             r["paywall"] = src.get("paywall")
             r["score"] = (src.get("independence") or {}).get("score")
             r["trust"] = src.get("trust")
+            out.append(r)
+        return out
+
+    def _enrich(self, rows: list[dict]) -> list[dict]:
+        """Details shown on article cards: themes, favourite, wire credit, copy and headline marks."""
+        if not rows:
+            return rows
+        favs = {r["article_id"] for r in self.db.query("SELECT article_id FROM favorites WHERE owner=?", (users.uid(),))}
+        try:
+            copies, changed_ids = self.insight.marks()
+        except Exception:  # noqa: BLE001 - the marks are a bonus, never block a list
+            log.exception("article marks")
+            copies, changed_ids = {}, set()
+        removed_ids = self.removed.ids()
+        for r in rows:
+            if isinstance(r.get("themes"), str) or r.get("themes") is None:
+                r["themes"] = json.loads(r["themes"] or "[]")
             r["favorite"] = r["id"] in favs
             r["wire"] = wire_of(r)
             if r["id"] in copies:
@@ -616,14 +633,13 @@ class Engine:
                 r["headline_changed"] = True
             if r["id"] in removed_ids:
                 r["removed"] = True
-            out.append(r)
-        return out
+        return rows
 
     def topics(self, zone=None, theme=None, limit=20) -> list[dict]:
         rows = self.db.query("SELECT * FROM topics")
         allowed = None
         if zone or theme:
-            allowed = {a["topic_id"] for a in self.articles(zone=zone, theme=theme, limit=100000) if a["topic_id"]}
+            allowed = {a["topic_id"] for a in self.articles(zone=zone, theme=theme, limit=100000, bare=True) if a["topic_id"]}
         now = time.time()
         out = []
         for t in rows:

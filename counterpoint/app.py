@@ -11,6 +11,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -66,6 +67,10 @@ async def _scheduler():
                     log.info("wikidata: %d outlets looked up", n)
             except Exception:  # noqa: BLE001
                 log.exception("wikidata")
+            try:   # warm the caches now, so the first reader after a refresh does not pay for them
+                await asyncio.to_thread(lambda: (engine.sources(), engine.insight.copies(refresh=True)))
+            except Exception:  # noqa: BLE001
+                log.exception("cache warm-up")
             grown = stories.grow()
             if grown:
                 log.info("followed stories: %s", grown)
@@ -95,6 +100,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="Counterpoint", version=__version__, lifespan=lifespan)
 app.add_middleware(users.UserMiddleware, db=engine.db)   # one profile per Home Assistant user
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)   # JSON lists shrink ~5x, helps a lot via HA remote access
 
 
 @app.middleware("http")
@@ -459,7 +465,7 @@ def _allowed(zone, theme):
     """Article ids that pass the zone and theme filters (None: no filter)."""
     if not zone and not theme:
         return None
-    return {a["id"] for a in engine.articles(zone=zone, theme=theme, limit=1_000_000)}
+    return {a["id"] for a in engine.articles(zone=zone, theme=theme, limit=1_000_000, bare=True)}
 
 
 @app.get("/api/copies")

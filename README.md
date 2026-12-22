@@ -3,7 +3,7 @@
 **Every side of the story.** Counterpoint is a self-hosted news reader that puts mainstream and independent
 media side by side, so you can see who covers a story, with which words, and who stays silent.
 
-*[Version française](README.fr.md)* · Current version: **0.20.1** · Licence AGPL-3.0
+*[Version française](README.fr.md)* · Current version: **0.20.2** · Licence AGPL-3.0
 
 ## What it does
 
@@ -331,6 +331,7 @@ RSF's Media Ownership Monitor (about twenty countries).
   into 15-day slices (at most 6), answers kept 6 h in memory.
 - Investigations: an identical search run less than 6 h ago is reused, with a “Run again anyway” button.
 - Topic grouping: a word index limits comparisons to topics that share words. A few seconds for 2,000 articles, instead of over an hour before 0.20.1.
+- Pages: compressed answers (gzip), only the cards shown are enriched, and heavy computations (wire copies, outlet data) are prepared after each refresh instead of on first display.
 
 Scores marked ≈ are estimates waiting for published figures. Found a mistake? Open an issue with a link to the source.
 

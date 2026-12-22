@@ -8,6 +8,7 @@ import re
 import statistics
 import time
 from collections import Counter, defaultdict
+from functools import lru_cache
 
 from .registries import further_reading
 from .text import clean_html, fold, tokens, words
@@ -23,8 +24,12 @@ COMMON_SHINGLE = 25    # a shingle shared by more articles than this is a stock 
 
 
 def wire_of(article: dict) -> str | None:
-    for field in ("author", "summary", "title"):
-        text = article.get(field) or ""
+    return _wire(article.get("author") or "", article.get("summary") or "", article.get("title") or "")
+
+
+@lru_cache(maxsize=50_000)   # the same articles are shown again and again: run the regexes once per text
+def _wire(author: str, summary: str, title: str) -> str | None:
+    for text in (author, summary, title):
         m = WIRE_RE.search(text)
         if m:
             name = m.group(1)
@@ -135,7 +140,7 @@ def distinctive_words(mine: list[str], others: list[str], top: int = 12) -> list
 
 
 class Insight:
-    CACHE_S = 600
+    CACHE_S = 3600   # rebuilt after each refresh by the scheduler, so readers never wait for it
 
     def __init__(self, engine):
         self.engine = engine

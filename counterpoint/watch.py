@@ -40,18 +40,22 @@ class Watches:
         users.ensure_owner(self.db, "watches")
 
     def _recent(self) -> list[dict]:
+        """Recent articles that pass the reader's filters, without card details (added only where shown)."""
         since = time.time() - WINDOW_DAYS * 86400
         rows = self.db.query("SELECT * FROM articles WHERE published >= ? ORDER BY published DESC", (since,))
-        return self.engine._post_filter(rows, None, None)
+        return self.engine._filter(rows, None, None)
 
     def _match(self, w: dict, recent: list[dict]) -> list[dict]:
         words = terms(w["query"])
         return [a for a in recent if matches(a, words)]
 
     def list(self) -> list[dict]:
+        rows = self.db.query("SELECT * FROM watches WHERE owner=? ORDER BY created DESC", (users.uid(),))
+        if not rows:
+            return []
         recent = self._recent()
         out = []
-        for w in self.db.query("SELECT * FROM watches WHERE owner=? ORDER BY created DESC", (users.uid(),)):
+        for w in rows:
             hits = self._match(w, recent)
             out.append({**w, "notify": bool(w["notify"]), "total": len(hits),
                         "new": sum(1 for a in hits if a["fetched"] > (w["seen_ts"] or 0)),
@@ -64,6 +68,7 @@ class Watches:
             return None
         w = rows[0]
         hits = self._match(w, self._recent())
+        self.engine._enrich(hits[:200])
         for a in hits:
             a["is_new"] = a["fetched"] > (w["seen_ts"] or 0)
         if mark_seen:
